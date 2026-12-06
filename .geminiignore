@@ -1,0 +1,17 @@
+# ملفات أسرار محلية؛ لا تضع أسرارًا داخل المستودع أصلًا
+.env
+.env.*
+!.env.example
+.secrets/
+secrets/
+*.pem
+*.key
+*.p12
+*.pfx
+
+# بيانات Git والمخرجات أو الاعتماديات المولدة
+.git/
+node_modules/
+dist/
+build/
+coverage/

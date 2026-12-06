@@ -1,0 +1,20 @@
+# Local environment and secrets
+.env
+.env.*
+!.env.example
+.secrets/
+secrets/
+
+# Per-user Claude Code state
+.claude/settings.local.json
+CLAUDE.local.md
+
+# Generated dependencies and build output (the current site has no build step)
+node_modules/
+dist/
+build/
+coverage/
+
+# Local operating-system/editor files
+.DS_Store
+Thumbs.db
