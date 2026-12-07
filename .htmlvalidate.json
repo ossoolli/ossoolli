@@ -1,0 +1,7 @@
+{
+  "extends": ["html-validate:standard"],
+  "rules": {
+    "doctype-style": ["error", {"style": "uppercase"}],
+    "no-dup-id": "error"
+  }
+}
