@@ -14,7 +14,7 @@
 - `script.js`: النمط والتنقل والأسئلة والنموذج والتحليلات الاختيارية.
 - `site-config.js`: بيانات عامة اختيارية، فارغة افتراضيًا.
 - `assets/`: خطوط محلية ورخصها، أيقونات، صورة OG وأيقونات التطبيق.
-- `tools/` و`.github/workflows/checks.yml`: فحوص الروابط والأحجام وHTML وLighthouse.
+- `tools/` و`.github/workflows/checks.yml` و`.github/workflows/actions.lock`: فحوص الموقع وقفل إجراءات CI.
 
 ## قواعد المنتج والمحتوى
 
@@ -28,6 +28,7 @@
 ## الهندسة والأمان
 
 - HTML/CSS/JavaScript أصلية فقط؛ لا تضف framework أو bundler أو تبعيات تشغيلية. GitHub Actions مقصورة على الفحوص.
+- حافظ على توافق `uses:` في ملفات `.github/workflows/` مع `.github/workflows/actions.lock`. عند تعديل سير عمل، شغّل إضافة GitHub الرسمية `gh-actions-lock` بالأمر `gh actions-lock`، وراجع والتزم ملف القفل وسير العمل معًا.
 - حمّل Cairo وTajawal محليًا بصيغة WOFF2؛ أبقِ ملفات OFL المرفقة. لا تستخدم Google Fonts CDN أو مكتبات أيقونات من CDN؛ استخدم SVG محليًا/مضمنًا.
 - حافظ على CSP الخاص بـGitHub Pages، وتحقق من بصمات JSON-LD عبر `tools/check-links.py`. لا تسمح بـ`unsafe-inline` ولا تضف SRI غير متحقق لأي مورد خارجي. استخدم `rel="noopener noreferrer"` مع الروابط الخارجية التي تفتح نافذة جديدة.
 - لا تضع أسرارًا أو كلمات مرور أو `service_role` في المستودع. إعداد Supabase العام افتراضيًا فارغ؛ إن فعّله المالك، يستخدم المفتاح العام فقط ويضبط RLS وCORS على المشروع الفعلي. لا تسجل بيانات العملاء في console.
