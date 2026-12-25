@@ -194,8 +194,8 @@
       }
       setFieldError('phone', '');
       if (!data.privacy_consent) {
+        setFieldError('privacy-consent', 'للمتابعة، حدّد مربع الموافقة بعد الاطلاع على سياسة الخصوصية.');
         consentField.focus();
-        setStatus(status, 'يرجى الموافقة على سياسة الخصوصية للمتابعة.', 'error');
         return;
       }
       if (!form.reportValidity()) return;
@@ -261,7 +261,7 @@
       field.addEventListener('input', () => {
         if (fallback) { fallback.hidden = true; fallback.removeAttribute('href'); }
         if (!submitting) setStatus(status, '');
-        if (field.id === 'name' || field.id === 'phone') setFieldError(field.id, '');
+        if (field.id === 'name' || field.id === 'phone' || field.id === 'privacy-consent') setFieldError(field.id, '');
         else field.setCustomValidity('');
       });
     });
