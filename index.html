@@ -183,7 +183,10 @@
 </div>
               <div class="honeypot" hidden aria-hidden="true"><label for="website">اترك هذا الحقل فارغًا</label><input id="website" name="website" type="text" tabindex="-1" autocomplete="off">
 </div>
-              <label class="form-consent"><input id="privacy-consent" name="privacy-consent" type="checkbox" required><span>أوافق على استخدام البيانات التي أدخلتها للتواصل بشأن طلبي، وأقرّ باطلاعي على <a class="button-link" href="legal.html#privacy">سياسة الخصوصية</a>.</span></label>
+              <div>
+                <label class="form-consent"><input id="privacy-consent" name="privacy-consent" type="checkbox" required aria-describedby="privacy-consent-error"><span>أوافق على استخدام البيانات التي أدخلتها للتواصل بشأن طلبي، وأقرّ باطلاعي على <a class="button-link" href="legal.html#privacy">سياسة الخصوصية</a>.</span></label>
+                <span class="field-error" id="privacy-consent-error" aria-live="polite"></span>
+              </div>
               <button class="button button-primary form-submit" id="form-submit" type="submit" disabled>تجهيز طلب الإدارة</button>
               <p class="form-status" id="form-status" aria-live="polite" aria-atomic="true"></p>
               <a class="button button-whatsapp form-fallback" id="whatsapp-fallback" href="https://wa.me/962780719787" target="_blank" rel="noopener noreferrer" hidden>فتح واتساب لإرسال التفاصيل</a>
