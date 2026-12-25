@@ -1,4 +1,4 @@
-# أصولي (Ossoolli)
+# أصولي (Osoolli)
 
 موقع أصولي التعريفي لخدمة إدارة ما بعد التأجير في الأردن. مالك العقار هو من يختار المستأجر بنفسه؛ أصولي تعمل بعد ذلك وفق اتفاقية واضحة. أصولي ليست وسيطًا عقاريًا ولا منصة إعلانات.
 
@@ -20,7 +20,9 @@
 
 ## خريطة الصفحات
 
-- `index.html`: الصفحة الرئيسية، بالنصوص المعتمدة وترتيبها، وجدول المقارنة والأسئلة الشائعة ونموذج التواصل.
+- `index.html`: الصفحة الرئيسية، بمسار المالك ومثال الدفعة الجزئية والمقارنة والأسئلة الشائعة ونموذج التواصل.
+- `owner.html` و`Osoolli-Owner.pdf` دليل المالك.
+- `investors.html` و`Osoolli-Investor.pdf` مذكرة نموذج العمل. الحسابات افتراضية وفق الإصدار التأسيسي الأول. حدّث الكتيبين مع الصفحات عند تغيير الأرقام والنصوص. راجع الالتزامات المالية والقانونية قبل النشر. صورة العمارة المولدة في `assets/amman.webp` للتوضيح فقط.
 - `about.html`: تعريف أصولي، المبادئ وحدود الخدمة، دون اسم مؤسس غير معتمد.
 - `lawyers.html`: شبكة المحامين المعتمدين؛ لا أسماء أو أعداد غير معتمدة.
 - `partners.html`: معلومات الشراكة دون أسماء شركاء مفترضة.
@@ -42,7 +44,7 @@
 ├── assets/
 │   ├── fonts/                خطوط WOFF2 محلية ورخص OFL 1.1
 │   ├── icons/                أيقونات SVG محلية
-│   ├── og-image.png          صورة مشاركة 1200×630
+│   ├── og-image.jpg          صورة مشاركة 1200×630
 │   └── favicon.*             الأيقونات وsite.webmanifest
 ├── tools/check-links.py      فحص الروابط والمراسي وSEO وJSON-LD وCSP
 ├── tools/check-budgets.py    فحص أحجام HTML/CSS/JS والصور والخطوط
@@ -88,7 +90,7 @@ window.OSOOLLI_CONFIG = {
 
 إذا ضُبطت `supabase.url` و`supabase.anonKey` بقيم حقيقية، يحاول النموذج إدراج الطلب في جدول `leads` عبر REST. لا تظهر رسالة النجاح إلا بعد استجابة إدراج ناجحة من Supabase. يجب على مالك المشروع إنشاء المخطط والجدول وضبط CORS وسياسات RLS بحيث يُسمح بالإدراج المطلوب فقط مع منع القراءة/التعديل غير المصرح به. لا يُعد وجود المفتاح العام بديلًا عن RLS، ولا نؤكد أن التكامل يعمل قبل اختباره فعليًا من الطرف إلى الطرف.
 
-إذا غاب الإعداد أو فشل الإدراج، يعرض الموقع «سنحوّلك إلى واتساب لإتمام طلبك» وينشئ رسالة جاهزة بالاسم والهاتف وعدد الوحدات والموقع والملاحظات ثم يوجّه المستخدم إلى `https://wa.me/962780719787`. لا تُسجل بيانات النموذج في وحدة التحكم ولا تعرض «وصلنا طلبك» في هذا المسار.
+إذا غاب الإعداد أو فشل الإدراج، يعرض الموقع تنبيهًا بأن الطلب لم يُرسل وينشئ رسالة جاهزة بالاسم والهاتف وعدد الوحدات والموقع والملاحظات ثم يتيح للمستخدم فتح `https://wa.me/962780719787`. لا تُسجل بيانات النموذج في وحدة التحكم ولا تعرض «وصلنا طلبك» في هذا المسار.
 
 التحليلات معطلة افتراضيًا. لا تُحمّل Plausible أو GoatCounter إلا بعد إدخال المزود والمعرّف في الإعدادات. أداة التتبع تتلقى أحداثًا عامة فقط ولا تتلقى قيم النموذج. راجع سياسة المزود قبل التفعيل؛ روابط توثيق Plausible: [السكريبت](https://plausible.io/docs/plausible-script) و[الأحداث المخصصة](https://plausible.io/docs/custom-event-goals).
 
@@ -96,7 +98,7 @@ window.OSOOLLI_CONFIG = {
 
 ## SEO والأصول
 
-كل صفحة لها عنوان ووصف وcanonical وبيانات Open Graph وTwitter، إضافة إلى `lang="ar"` و`og:locale=ar_JO`. تحتوي الصفحات الداخلية BreadcrumbList، والرئيسية Organization وFAQPage. لا تضف تقييمات أو `aggregateRating`. صورة OG محلية بأبعاد 1200×630، كما توجد `favicon.ico` وSVG وApple touch icon وweb manifest و`theme-color`. يحتوي `sitemap.xml` على عناوين الموقع المنشور فقط.
+كل صفحة لها عنوان ووصف وcanonical وبيانات Open Graph وTwitter، إضافة إلى `lang="ar"` و`og:locale=ar_JO`. تحتوي الصفحات على Organization وWebPage، والرئيسية أيضًا على FAQPage. لا تضف تقييمات أو `aggregateRating`. صورة OG محلية بأبعاد 1200×630، كما توجد `favicon.ico` وSVG وApple touch icon وweb manifest و`theme-color`. يحتوي `sitemap.xml` على عناوين الموقع المنشور فقط.
 
 ## المعاينة والفحوص
 
@@ -110,7 +112,7 @@ python3 -m http.server 8000 --bind 127.0.0.1
 
 ```bash
 node --check script.js
-npx --yes html-validate@10.5.0 index.html about.html legal.html lawyers.html partners.html login.html 404.html
+npx --yes html-validate@10.5.0 index.html about.html legal.html lawyers.html partners.html login.html 404.html owner.html investors.html
 python3 tools/check-links.py
 python3 tools/check-budgets.py
 npx --yes @lhci/cli@0.14.0 autorun --config=.lighthouserc.json

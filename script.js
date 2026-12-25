@@ -2,7 +2,7 @@
   'use strict';
 
   const config = window.OSOOLLI_CONFIG || {};
-  const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
 
   function setTheme(theme) {
     document.documentElement.dataset.theme = theme;
@@ -44,75 +44,9 @@
       });
       nav.querySelectorAll('a').forEach(link => link.addEventListener('click', close));
       document.addEventListener('keydown', event => { if (event.key === 'Escape') close(); });
-      window.addEventListener('resize', () => { if (window.innerWidth > 820) close(); });
+      window.addEventListener('resize', () => { if (window.innerWidth > 950) close(); });
     }
 
-    const dropdownButton = document.getElementById('login-menu-toggle');
-    const dropdown = document.getElementById('login-menu');
-    if (dropdownButton && dropdown) {
-      const closeDropdown = () => {
-        dropdown.hidden = true;
-        dropdownButton.setAttribute('aria-expanded', 'false');
-      };
-      dropdownButton.addEventListener('click', () => {
-        const open = dropdown.hidden;
-        dropdown.hidden = !open;
-        dropdownButton.setAttribute('aria-expanded', String(open));
-      });
-      document.addEventListener('keydown', event => { if (event.key === 'Escape') closeDropdown(); });
-      document.addEventListener('click', event => {
-        if (!dropdown.contains(event.target) && !dropdownButton.contains(event.target)) closeDropdown();
-      });
-    }
-  }
-
-  function initScrollEffects() {
-    const header = document.querySelector('.site-header');
-    const topButton = document.getElementById('back-to-top');
-    let queued = false;
-    const update = () => {
-      if (header) header.classList.toggle('is-scrolled', window.scrollY > 12);
-      if (topButton) topButton.classList.toggle('is-visible', window.scrollY > 500);
-      queued = false;
-    };
-    window.addEventListener('scroll', () => {
-      if (!queued) {
-        queued = true;
-        window.requestAnimationFrame(update);
-      }
-    }, { passive: true });
-    update();
-
-    if (topButton) topButton.addEventListener('click', () => {
-      window.scrollTo({ top: 0, behavior: reducedMotion ? 'auto' : 'smooth' });
-    });
-
-    const elements = document.querySelectorAll('.reveal');
-    if (reducedMotion || !('IntersectionObserver' in window)) {
-      elements.forEach(element => element.classList.add('is-visible'));
-      return;
-    }
-    const observer = new IntersectionObserver((entries, activeObserver) => {
-      entries.forEach(entry => {
-        if (entry.isIntersecting) {
-          entry.target.classList.add('is-visible');
-          activeObserver.unobserve(entry.target);
-        }
-      });
-    }, { threshold: 0.08, rootMargin: '0px 0px -24px 0px' });
-    elements.forEach(element => observer.observe(element));
-  }
-
-  function initFAQ() {
-    document.querySelectorAll('.faq-question').forEach(button => {
-      const answer = document.getElementById(button.getAttribute('aria-controls'));
-      if (!answer) return;
-      button.addEventListener('click', () => {
-        const expanded = button.getAttribute('aria-expanded') === 'true';
-        button.setAttribute('aria-expanded', String(!expanded));
-        answer.hidden = expanded;
-      });
-    });
   }
 
   function track(eventName) {
@@ -184,6 +118,7 @@
     const form = document.getElementById('contact-form');
     if (!form) return;
     const button = document.getElementById('form-submit');
+    if (button) button.disabled = false;
     const status = document.getElementById('form-status');
     const fallback = document.getElementById('whatsapp-fallback');
     const startedInput = form.querySelector('input,textarea');
@@ -211,7 +146,7 @@
       };
     };
 
-    const showFallback = (data, message = 'سنحوّلك إلى واتساب لإتمام طلبك') => {
+    const showFallback = (data, message = 'طلبك جاهز ولم يُرسل بعد. افتح واتساب لمراجعة التفاصيل وإرسالها.') => {
       const lines = [
         'مرحبًا، أرغب بالاستفسار عن خدمة أصولي.',
         `الاسم: ${data.name}`,
@@ -226,7 +161,7 @@
         fallback.href = url;
         fallback.hidden = false;
       }
-      window.setTimeout(() => { window.location.assign(url); }, 250);
+      fallback?.focus();
     };
 
     form.addEventListener('submit', async event => {
@@ -324,6 +259,8 @@
 
     form.querySelectorAll('input,textarea').forEach(field => {
       field.addEventListener('input', () => {
+        if (fallback) { fallback.hidden = true; fallback.removeAttribute('href'); }
+        if (!submitting) setStatus(status, '');
         if (field.id === 'name' || field.id === 'phone') setFieldError(field.id, '');
         else field.setCustomValidity('');
       });
@@ -354,8 +291,8 @@
   function init() {
     initTheme();
     initNavigation();
-    initScrollEffects();
-    initFAQ();
+
+
     initContactForm();
     initWhatsAppTracking();
     initConfiguredSections();
