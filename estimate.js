@@ -7,8 +7,15 @@
   function calculate() {
     const amount = normalize(paid);
     const count = normalize(units);
-    if (!/^\d{1,9}(?:\.\d{1,3})?$/.test(amount) || !/^\d+$/.test(count) || Number(count) < 1) {
-      result.textContent = 'أدخل مبلغًا من صفر إلى ٩ خانات صحيحة وحتى ٣ منازل عشرية، وعدد وحدات صحيحًا يبدأ من ١.';
+    const invalidAmount = !/^\d{1,9}(?:\.\d{1,3})?$/.test(amount);
+    const invalidCount = !/^\d+$/.test(count) || Number(count) < 1;
+    paid.setAttribute('aria-invalid', String(invalidAmount));
+    units.setAttribute('aria-invalid', String(invalidCount));
+    if (invalidAmount || invalidCount) {
+      const errors = [];
+      if (invalidAmount) errors.push('المحصّل للوحدة: أدخل صفرًا أو مبلغًا موجبًا حتى ٩ خانات و٣ منازل عشرية، مثل ٢٠٠٫٥.');
+      if (invalidCount) errors.push('عدد الوحدات: أدخل عددًا صحيحًا من ١ إلى ٩٩٩٩٩٩.');
+      result.textContent = errors.join(' ');
       return;
     }
     const total = Number(amount) * Number(count);
