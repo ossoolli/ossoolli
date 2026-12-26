@@ -14,7 +14,7 @@
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="assets/favicon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="assets/apple-touch-icon.png"><link rel="manifest" href="assets/site.webmanifest">
 <link rel="stylesheet" href="style.css">
-<script src="site-config.js" defer></script><script src="script.js" defer></script>
+<script src="site-config.js" defer></script><script src="script.js" defer></script><script src="estimate.js" defer></script>
 <script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"Organization","name":"أصولي","url":"https://ossoolli.online/","telephone":"+962780719787","email":"info@ossoolli.online"},{"@type":"WebPage","name":"أصولي | إدارة الإيجارات للملاك في عمّان والزرقاء","description":"إدارة الإيجارات في عمّان والزرقاء. متابعة الدفعات والفواتير وتنسيق الإجراءات القانونية وفق الاتفاقية، بعمولة من الإيجار المحصّل فقط.","url":"https://ossoolli.online/","inLanguage":"ar"},{"@type":"FAQPage","mainEntity":[{"@type":"Question","name":"هل تجدون مستأجرًا لعقاري؟","acceptedAnswer":{"@type":"Answer","text":"أنت تختار المستأجر. لا ننشر إعلانات ولا نتوسط في التأجير. يمكنك التواصل معنا بعد الاختيار وقبل توقيع العقد، أو لبحث إدارة عقد قائم."}},{"@type":"Question","name":"متى تُحسب العمولة إذا تأخّر الإيجار؟","acceptedAnswer":{"@type":"Answer","text":"العمولة على الإيجار المحصّل فعلًا. نسجّل إيجار الشهر غير المدفوع ونتابعه، ولا نحتسب عمولة عليه حتى تحصيله."}},{"@type":"Question","name":"هل تدفع أصولي الإيجار إذا لم يدفع المستأجر؟","acceptedAnswer":{"@type":"Answer","text":"لا. نتابع المطالبة ونتحمل المصاريف المشمولة بالاتفاق، لكننا لا نعوّض الإيجار المتأخر ولا نضمن تحصيله أو نتيجة قضائية."}},{"@type":"Question","name":"هل يمكن إدارة عقد عليه متأخرات؟","acceptedAnswer":{"@type":"Answer","text":"نراجع العقد ونوثّق الرصيد في يوم بدء الإدارة. تحتاج الديون أو القضايا السابقة إلى اتفاق مستقل ولا تدخل تلقائيًا في التغطية."}},{"@type":"Question","name":"هل يتحمل المستأجر العمولة؟","acceptedAnswer":{"@type":"Answer","text":"يمكن الاتفاق على ذلك اختياريًا بموافقة موثقة من الأطراف. لا نحمّل المستأجر أي رسم تلقائيًا."}},{"@type":"Question","name":"أملك محلًا أو عمارة كاملة، كيف يُحدّد العرض؟","acceptedAnswer":{"@type":"Answer","text":"نراجع نوع العقار وعدد الوحدات والموقع ودورية الدفع ونطاق العمل قبل تقديم نسبة مكتوبة. نستقبل طلبات محدودة في عمّان والزرقاء."}}]}]}</script>
 </head>
 <body><a class="skip" href="#main-content">تخطَّ إلى المحتوى</a>
@@ -31,11 +31,11 @@
 <div class="wrap hero">
 <div class="intro">
 <p class="tag">إدارة العقارات المؤجّرة في الأردن</p>
-<h1>أجّر بنفسك…<br><em>واترك الإدارة علينا.</em></h1>
-<p class="lead">أنت تختار المستأجر. فريقنا ينسّق إعداد عقدك مع محامٍ، ويتابع الإيجار والفواتير، ويوضح لك في كشف شهري ما دُفع وما يحتاج متابعة.</p>
-<div class="actions"><a class="btn" href="#contact">اطلب عرض إدارة لعقارك <span aria-hidden="true">←</span></a><a class="link" href="owner.html">دليل المالك</a>
+<h1>عقارك مصدر دخل…<br><em>فلا تجعله مصدر قلق.</em></h1>
+<p class="lead">أنت تختار المستأجر، ونحن نتابع الإيجار والفواتير نيابةً عنك. ننسّق عقدك مع محامٍ، ونرسل لك كل شهر كشفًا بما قبضت وما تأخّر وخطوتنا التالية.</p>
+<div class="actions"><a class="btn" href="#contact">اطلب عرضًا مجانيًا <span aria-hidden="true">←</span></a><a class="link" href="#estimate">احسب صافي دخلك</a>
 </div>
-<p class="note">طلب العرض مجاني وبدون التزام · العمولة بعد الاتفاق ومن الإيجار المحصّل فقط</p>
+<p class="note">طلب العرض مجاني وبدون التزام · لا رسوم مقدّمة · العمولة من الإيجار المحصّل فقط</p>
 </div>
 <figure><img fetchpriority="high" src="assets/amman.webp" width="670" height="837" alt="تصوّر توضيحي لعمارة سكنية بحجر عمّان وشرفات مزروعة"><figcaption><svg width="22" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M12 22S4 14 4 9a8 8 0 0 1 16 0c0 5-8 13-8 13Z"/><circle cx="12" cy="9" r="3"/></svg>عمّان والزرقاء <small>تجربة محدودة</small></figcaption></figure>
 </div>
@@ -114,19 +114,38 @@
 </div>
 </div>
 </section>
-<section class="wrap pad split" id="compare">
+<!-- LEGAL-REVIEW: راجعه محامٍ قبل النشر -->
+<section class="wrap split pad" id="estimate">
 <div>
-<p class="tag">قارن خياراتك</p>
-<h2>ما الذي يتغيّر<br>حين تفوّضنا؟</h2>
+<p class="tag">حاسبة المالك</p>
+<h2>كم يبقى لك كل شهر؟</h2>
+<p>أدخل متوسط ما حصّلته للوحدة وعدد الوحدات. إذا اختلفت الإيجارات، يمكنك إدخال إجمالي ما حصّلته واختيار وحدة واحدة.</p>
+<label for="rent-paid">المحصّل الشهري للوحدة بالدينار</label>
+<input id="rent-paid" type="text" inputmode="decimal" maxlength="14" value="200" dir="ltr">
+<label for="unit-count">عدد الوحدات</label>
+<input id="unit-count" type="text" inputmode="numeric" maxlength="6" value="1" dir="ltr">
+</div>
+<div>
+<h3>صافي المالك بعد خصم العمولة</h3>
+<p id="net-result" role="status" aria-atomic="true">فعّل جافاسكربت لحساب الصافي.</p>
+<p class="note">تقدير قبل أي مصاريف أخرى، بافتراض أن المالك يتحمّل العمولة. نحدّد النسبة كتابةً قبل البدء. لا نضمن تحصيل الإيجار.</p>
+<p>تشمل الإدارة متابعة الدفعات والفواتير وكشف الحساب والتنسيق مع المحامي ضمن اتفاقيتك.</p>
+<div class="actions"><a class="btn" href="#contact">اطلب نسبة عقارك مجانًا ←</a></div>
+</div>
+</section>
+<section class="wrap pad split ruled" id="compare">
+<div>
+<p class="tag">أصولي | حُرّاس دخلك العقاري</p>
+<h2>هل تلاحق الإيجار كل شهر؟</h2><p>سواء كنت قريبًا من عقارك أو خارج الأردن، نتابع التفاصيل ونُبقي القرار بيدك.</p><div class="actions"><a class="link" href="about.html#team">تعرّف إلى الفريق ←</a><a class="link" href="legal.html#scope">راجع نطاق الاتفاقية ←</a></div>
 </div>
 <div>
 <div class="pair">
-<h3>بدل مطاردة كل دفعة</h3>
-<p>نطابق التحويلات ونرجع إليك بكشف واحد، حتى لو اختلفت مواعيد الوحدات.</p>
+<h3>هل تقلق من تراكم الفواتير؟</h3>
+<p>نتابع الفواتير ونطابق التحويلات ونرجع إليك بكشف واحد، حتى لو اختلفت مواعيد الوحدات.</p>
 </div>
 <div class="pair">
-<h3>بدل جمع الأوراق عند النزاع</h3>
-<p>نوثّق الرصيد والمراسلات منذ البداية ونجهّز للمحامي ملفًا مرتبًا عند الحاجة.</p>
+<h3>ماذا لو احتجت إلى محامٍ؟</h3>
+<p>نوثّق الرصيد والمراسلات منذ البداية ونجهّز للمحامي ملفًا مرتبًا عند الحاجة. نتحمّل الأتعاب والرسوم المشمولة كتابةً دون دفعة مقدّمة.</p>
 </div>
 <div class="pair">
 <h3>تبقى القرارات المهمة بيدك</h3>
