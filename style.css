@@ -92,7 +92,8 @@ input::placeholder,textarea::placeholder{color:var(--soft);opacity:1}
 .form-consent{display:flex;gap:10px;font:500 16px/1.75 Tajawal}
 input[type=checkbox]{flex:none;width:19px;height:19px;accent-color:var(--solid)}
 .field-error,.is-error{color:var(--error)}
-#phone-help,.form-status:empty{display:none}
+#phone-help,#phone-error:not(:empty){display:block}
+.form-status:empty{display:none}
 .form-submit{width:100%}
 .form-fallback{background:var(--solid);color:white;padding:12px}
 .mast{padding:64px 0}
