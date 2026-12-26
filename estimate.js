@@ -19,9 +19,11 @@
       return;
     }
     const total = Number(amount) * Number(count);
-    const net = percent => format.format(total * (100 - percent) / 100);
+    const scenario = percent =>
+      'عند ' + format.format(percent) + '٪ العمولة ' + format.format(total * percent / 100) +
+      ' د.أ والصافي ' + format.format(total * (100 - percent) / 100) + ' د.أ.';
     result.textContent = total === 0 ? 'لا تحصيل هذا الشهر، فلا عمولة والصافي صفر.' :
-      'عند ٨٪ يبقى لك ' + net(8) + ' د.أ، وعند ١٢٪ يبقى لك ' + net(12) + ' د.أ شهريًا.';
+      'المحصّل شهريًا ' + format.format(total) + ' د.أ. ' + scenario(8) + ' ' + scenario(12);
   }
   [paid, units].forEach(field => field.addEventListener('input', calculate));
   calculate();
