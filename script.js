@@ -136,7 +136,7 @@
       return {
         name: String(data.get('name') || '').trim(),
         phone: String(data.get('phone') || '').trim(),
-        units: String(data.get('units') || '').trim(),
+        units: toWesternDigits(String(data.get('units') || '').trim()),
         location: String(data.get('location') || '').trim(),
         notes: String(data.get('notes') || '').trim(),
         privacy_consent: data.get('privacy-consent') === 'on',
@@ -193,6 +193,12 @@
         return;
       }
       setFieldError('phone', '');
+      if (data.units && (!/^[0-9]+$/.test(data.units) || !Number.isSafeInteger(Number(data.units)) || Number(data.units) < 1)) {
+        setFieldError('units', 'أدخل عددًا صحيحًا أكبر من صفر، مثل ٣، أو اترك الحقل فارغًا.');
+        form.elements.namedItem('units').focus();
+        return;
+      }
+      setFieldError('units', '');
       if (!data.privacy_consent) {
         setFieldError('privacy-consent', 'للمتابعة، حدّد مربع الموافقة بعد الاطلاع على سياسة الخصوصية.');
         consentField.focus();
@@ -261,7 +267,7 @@
       field.addEventListener('input', () => {
         if (fallback) { fallback.hidden = true; fallback.removeAttribute('href'); }
         if (!submitting) setStatus(status, '');
-        if (field.id === 'name' || field.id === 'phone' || field.id === 'privacy-consent') setFieldError(field.id, '');
+        if (field.id === 'name' || field.id === 'phone' || field.id === 'units' || field.id === 'privacy-consent') setFieldError(field.id, '');
         else field.setCustomValidity('');
       });
     });
