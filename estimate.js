@@ -17,10 +17,16 @@
     annual.textContent = '';
     yieldResult.textContent = '';
     value.removeAttribute('aria-invalid');
+    if (!amount) {
+      paid.removeAttribute('aria-invalid');
+      result.textContent = 'أدخل ما حصّلته هذا الشهر لتظهر العمولة والصافي.';
+      if (value.value.trim()) yieldResult.textContent = 'أدخل المحصّل وعدد الوحدات لحساب العائد.';
+      return;
+    }
     if (invalidAmount || invalidCount) {
       if (value.value.trim()) yieldResult.textContent = 'راجع المحصّل وعدد الوحدات أولًا.';
       const errors = [];
-      if (invalidAmount) errors.push('المحصّل للوحدة: أدخل صفرًا أو مبلغًا موجبًا حتى ٩ خانات و٣ منازل عشرية، مثل ٢٠٠٫٥.');
+      if (invalidAmount) errors.push('المحصّل للوحدة: أدخل صفرًا أو مبلغًا موجبًا حتى ٩ خانات و٣ منازل عشرية.');
       if (invalidCount) errors.push('عدد الوحدات: أدخل عددًا صحيحًا من ١ إلى ٩٩٩٩٩٩.');
       result.textContent = errors.join(' ');
       return;
