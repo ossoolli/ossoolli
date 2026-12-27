@@ -121,12 +121,34 @@
     if (button) button.disabled = false;
     const status = document.getElementById('form-status');
     const fallback = document.getElementById('whatsapp-fallback');
-    const startedInput = form.querySelector('input,textarea');
+    const kind = form.elements.namedItem('request-kind');
+    const callWindow = document.getElementById('call-window');
+    const callTime = document.getElementById('call-time');
+    const syncCall = () => {
+      const requested = kind?.value === 'call';
+      if (callWindow) callWindow.hidden = !requested;
+      if (callTime) callTime.disabled = !requested;
+    };
+    kind?.addEventListener('input', syncCall);
+    window.addEventListener('pageshow', syncCall);
+    form.addEventListener('reset', () => queueMicrotask(syncCall));
+    syncCall();
+    const chooseTopic = topic => {
+      if (!kind || !topic || !Array.from(kind.options).some(option => option.value === topic)) return;
+      kind.value = topic;
+      kind.dispatchEvent(new Event('input', { bubbles: true }));
+    };
+    if (kind && !kind.value) chooseTopic(new URLSearchParams(location.search).get('topic'));
+    document.querySelectorAll('[data-topic]').forEach(link => {
+      link.addEventListener('click', () => chooseTopic(link.dataset.topic));
+    });
+
     let submitting = false;
+    let revision = 0;
     let lastAttempt = 0;
     let startTracked = false;
 
-    if (startedInput) startedInput.addEventListener('focus', () => {
+    form.addEventListener('focusin', () => {
       if (!startTracked) { startTracked = true; track('form_start'); }
     }, { once: true });
 
@@ -138,7 +160,11 @@
         phone: String(data.get('phone') || '').trim(),
         units: toWesternDigits(String(data.get('units') || '').trim()),
         location: String(data.get('location') || '').trim(),
-        notes: String(data.get('notes') || '').trim(),
+        notes: [
+          kind?.value ? kind.selectedOptions[0].textContent : '',
+          kind?.value === 'call' && callTime?.value ? callTime.selectedOptions[0].textContent + ' بتوقيت الأردن' : '',
+          String(data.get('notes') || '').trim()
+        ].filter(Boolean).join(' — '),
         privacy_consent: data.get('privacy-consent') === 'on',
         utm_source: params.get('utm_source') || '',
         utm_medium: params.get('utm_medium') || '',
@@ -162,6 +188,7 @@
         fallback.hidden = false;
       }
       fallback?.focus();
+      track('draft_ready');
     };
 
     form.addEventListener('submit', async event => {
@@ -209,6 +236,7 @@
       const now = Date.now();
       lastAttempt = now;
       submitting = true;
+      const sentRevision = revision;
       if (button) button.disabled = true;
       if (fallback) fallback.hidden = true;
       setStatus(status, 'جارٍ تجهيز طلبك…');
@@ -249,6 +277,11 @@
           body: JSON.stringify(payload)
         });
         if (!response.ok) throw new Error(`Lead insert failed (${response.status})`);
+        if (sentRevision !== revision) {
+          setStatus(status, 'حُفظ الطلب السابق. لم تُرسل التعديلات الجديدة.');
+          track('lead_success');
+          return;
+        }
         setStatus(status, 'تم حفظ طلبك بنجاح، وسنتواصل معك.', 'success');
         form.reset();
         setFieldError('name', '');
@@ -256,15 +289,17 @@
         startTracked = false;
         track('lead_success');
       } catch (_) {
-        showFallback(data);
+        if (sentRevision === revision) showFallback(data);
+        else setStatus(status, 'لم يتأكد حفظ الطلب السابق. راجع التعديلات قبل المحاولة مجددًا.', 'error');
       } finally {
         submitting = false;
         if (button) button.disabled = false;
       }
     });
 
-    form.querySelectorAll('input,textarea').forEach(field => {
+    form.querySelectorAll('input,textarea,select').forEach(field => {
       field.addEventListener('input', () => {
+        revision += 1;
         if (fallback) { fallback.hidden = true; fallback.removeAttribute('href'); }
         if (!submitting) setStatus(status, '');
         if (field.id === 'name' || field.id === 'phone' || field.id === 'units' || field.id === 'privacy-consent') setFieldError(field.id, '');
@@ -294,15 +329,41 @@
     });
   }
 
+  function initReadiness() {
+    const list = document.querySelector('#readiness .review-list');
+    if (!list) return;
+    const checks = Array.from(list.querySelectorAll('input'));
+    const steps = [
+      'ابدأ بحصر الوحدات وحالة كل عقد.',
+      'طابق آخر دفعة مع المستحق وحدّد الرصيد السابق.',
+      'حدّد ما تفوّضه وما يحتاج إلى موافقتك قبل التنفيذ.'
+    ];
+    const feedback = document.getElementById('next-step');
+    const update = () => {
+      const missing = checks.findIndex(field => !field.checked);
+      feedback.textContent = missing < 0 ?
+        'لديك ما يكفي لمناقشة نطاق الإدارة والعمولة. يمكنك الآن طلب عرض مجاني.' :
+        steps[missing] + ' يمكنك طلب التقييم في أي وقت.';
+    };
+    list.addEventListener('change', update);
+    window.addEventListener('pageshow', update);
+    update();
+  }
+
   function init() {
     initTheme();
     initNavigation();
 
 
+    initReadiness();
     initContactForm();
     initWhatsAppTracking();
     initConfiguredSections();
     initAnalytics();
+    document.querySelectorAll('.paths a').forEach(link => {
+      link.addEventListener('click', () => track('owner_path'));
+    });
+    document.getElementById('whatsapp-fallback')?.addEventListener('click', () => track('whatsapp_click'));
   }
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init, { once: true });

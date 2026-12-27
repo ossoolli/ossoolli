@@ -20,6 +20,9 @@
 
 ## خريطة الصفحات
 
+- [مسار المالك وسجل التطوير](docs/owner-journey.md) يوضح حدود الخدمة وفحوص المسارات والمهام التي تحتاج اعتمادًا.
+- `apartment.html`، `building.html`، `commercial.html`، `arrears.html` صفحات تعريفية توجّه إلى النموذج مع اختيار موضوع قابل للتعديل.
+
 - `index.html`: الصفحة الرئيسية، بمسار المالك ومثال الدفعة الجزئية والمقارنة والأسئلة الشائعة ونموذج التواصل.
 - `owner.html` و`Osoolli-Owner.pdf` دليل المالك.
 - `investors.html` و`Osoolli-Investor.pdf` مذكرة نموذج العمل. الحسابات افتراضية وفق الإصدار التأسيسي الأول. حدّث الكتيبين مع الصفحات عند تغيير الأرقام والنصوص. راجع الالتزامات المالية والقانونية قبل النشر. صورة العمارة المولدة في `assets/amman.webp` للتوضيح فقط.
@@ -112,8 +115,11 @@ python3 -m http.server 8000 --bind 127.0.0.1
 
 ```bash
 node --check script.js
-npx --yes html-validate@10.5.0 index.html about.html legal.html lawyers.html partners.html login.html 404.html owner.html investors.html
+node --check site-config.js
+node --check estimate.js
+npx --yes html-validate@10.5.0 index.html about.html legal.html lawyers.html partners.html login.html 404.html owner.html investors.html apartment.html building.html commercial.html arrears.html
 python3 tools/check-links.py
+python3 tools/check-owner-paths.py
 python3 tools/check-budgets.py
 npx --yes @lhci/cli@0.14.0 autorun --config=.lighthouserc.json
 ```

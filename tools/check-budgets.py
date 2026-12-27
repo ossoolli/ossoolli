@@ -8,7 +8,7 @@ from html.parser import HTMLParser
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-PAGES = ["index.html", "about.html", "legal.html", "lawyers.html", "partners.html", "login.html", "404.html", "owner.html", "investors.html"]
+PAGES = ["index.html", "about.html", "legal.html", "lawyers.html", "partners.html", "login.html", "404.html", "owner.html", "investors.html", "apartment.html", "building.html", "commercial.html", "arrears.html"]
 MAX_PAGE_KIB = 150
 MAX_IMAGE_KIB = 120
 MAX_FONTS_KIB = 150
@@ -29,12 +29,16 @@ class Images(HTMLParser):
 def main() -> int:
     errors: list[str] = []
     css = (ROOT / "style.css").read_bytes()
-    js = (ROOT / "script.js").read_bytes()
+    scripts = [(ROOT / name).read_bytes() for name in ("site-config.js", "script.js")]
+    estimator = (ROOT / "estimate.js").read_bytes()
     images: set[Path] = set()
     for name in PAGES:
         page = ROOT / name
         page_bytes = page.read_bytes()
-        transferred = sum(len(gzip.compress(data, mtime=0)) for data in (page_bytes, css, js))
+        assets = [page_bytes, css, *scripts]
+        if name == "index.html":
+            assets.append(estimator)
+        transferred = sum(len(gzip.compress(data, mtime=0)) for data in assets)
         print(f"{name}: gzip HTML+CSS+JS {transferred / 1024:.1f} KiB")
         if transferred > MAX_PAGE_KIB * 1024:
             errors.append(f"{name}: compressed HTML+CSS+JS exceeds {MAX_PAGE_KIB} KiB")
