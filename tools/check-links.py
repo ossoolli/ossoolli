@@ -78,6 +78,8 @@ def target_file(page: Path, value: str) -> tuple[Path | None, str]:
 def main() -> int:
     errors: list[str] = []
     docs: dict[Path, Document] = {}
+    origin = "https://ossoolli.online/"
+    expected_urls = set()
     for name in PAGES:
         page = ROOT / name
         if not page.is_file():
@@ -94,6 +96,11 @@ def main() -> int:
             errors.append(f"{name}: expected one meta description")
         if len(parser.meta.get("canonical", [])) != 1:
             errors.append(f"{name}: expected one canonical link")
+        elif name != "404.html":
+            canonical = origin if name == "index.html" else origin + name
+            expected_urls.add(canonical)
+            if parser.meta["canonical"] != [canonical]:
+                errors.append(f"{name}: expected canonical {canonical}")
         if parser.duplicate_ids:
             errors.append(f"{name}: duplicate id(s): {', '.join(parser.duplicate_ids)}")
         csp_values = parser.meta.get("content-security-policy", [])
@@ -139,12 +146,18 @@ def main() -> int:
 
     try:
         sitemap = ET.parse(ROOT / "sitemap.xml").getroot()
-        for loc in sitemap.findall(".//{*}loc"):
-            target, _ = target_file(ROOT / "index.html", loc.text or "")
-            if target is not None and not target.exists():
-                errors.append(f"sitemap.xml: missing target {loc.text!r}")
+        urls = [loc.text for loc in sitemap.findall("{*}url/{*}loc")]
+        if len(urls) != len(set(urls)):
+            errors.append("sitemap.xml: duplicate URL")
+        for value in set(urls) - expected_urls:
+            errors.append(f"sitemap.xml: unexpected URL {value!r}")
+        for value in expected_urls - set(urls):
+            errors.append(f"sitemap.xml: missing canonical URL {value!r}")
+        robots = (ROOT / "robots.txt").read_text(encoding="utf-8").splitlines()
+        if f"Sitemap: {origin}sitemap.xml" not in robots:
+            errors.append("robots.txt: expected the published sitemap URL")
     except (ET.ParseError, OSError) as exc:
-        errors.append(f"sitemap.xml: invalid XML: {exc}")
+        errors.append(f"sitemap.xml or robots.txt: {exc}")
 
     if errors:
         print("Link/metadata checks failed:", file=sys.stderr)
