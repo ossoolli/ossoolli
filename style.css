@@ -113,8 +113,8 @@ footer{font-size:17px}
  .top{min-height:74px;gap:10px}
  #menu-toggle{display:grid;order:5}
  .top .logo{margin-inline-end:auto}
- nav{display:none;position:absolute;inset:100% 0 auto;padding:20px 5%;background:var(--paper);border-bottom:1px solid var(--edge);max-height:70vh;overflow:auto}
- nav.is-open{display:grid;gap:12px}
+ .site-header nav{display:none;position:absolute;inset:100% 0 auto;padding:20px 5%;background:var(--paper);border-bottom:1px solid var(--edge);max-height:70vh;overflow:auto}
+ .site-header nav.is-open{display:grid;gap:12px}
  .hero,.split{gap:5%}
  .proof div{padding-inline-start:6%}
  .form-grid{display:block}
