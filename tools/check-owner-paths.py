@@ -55,7 +55,15 @@ def main():
                 parse_qs(link.query).get("topic") == [slug] for link in calls), name + " topic")
     require("index.html#payment-example" in guide.links, "statement link")
     require('id="statement-title"' in home.source, "owner statement")
-    require('id="rent-protection"' in home.source, "insurance status")
+    require('id="rent-protection"' in home.source and "لا تدفع الإيجار" in home.source,
+            "legacy rent link and payment limits")
+    coverage = home.source.split('id="what-we-cover"', 1)[-1].split("</section>", 1)[0]
+    require("سقف مالي" in coverage and "اتفاق مستقل" in coverage, "scope near fee claim")
+    for page in (home, Page("about.html"), Page("arrears.html")):
+        require(not any(term in page.source for term in ("تأمين تعثّر", "التأمين على التعثّر",
+                                                         "خيار التأمين", "صرف التعويض")),
+                "unapproved rent insurance")
+    require("هذه المسودة" not in Page("legal.html").source, "public draft text")
     require('id="property-value"' not in home.source.split('<form', 1)[1].split('</form>', 1)[0],
             "asset value must stay outside the lead form")
     require("/index.html#contact" in Page("404.html").links, "404 recovery")
