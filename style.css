@@ -185,3 +185,28 @@ footer{font-size:17px}
 .yield-input small{display:block;margin-top:10px}
 #net-result,#year-result,#yield-result{overflow-wrap:anywhere}
 #year-result,#yield-result:not(:empty){font-weight:500;color:var(--ink);margin-top:14px}
+
+/* Policy centre */
+.policy-layout{display:grid;grid-template-columns:minmax(250px,31%) 1fr;gap:7%;padding-block:52px 80px;align-items:start}
+#policy-list{display:grid;gap:0;width:100%;margin:0;position:sticky;top:110px;align-self:start;background:var(--paper);border:1px solid var(--edge);border-radius:12px;padding:16px 22px}
+#policy-list h2{font-size:21px;padding-block:2px 14px}
+#policy-list a{display:flex;gap:14px;align-items:baseline;padding:13px 0;border-top:1px solid var(--edge);line-height:1.55}
+#policy-list b,.policy-return{color:var(--brass)}
+#policy-list a:hover{text-decoration:underline}
+.policy{padding-block:36px;border-top:1px solid var(--edge)}
+.policy:first-child{padding-top:0;border-top:none}
+.policy h2{font-size:clamp(25px,3vw,32px)}
+.policy strong{display:block;color:var(--ink);font-weight:700}
+.policy p{overflow-wrap:anywhere}
+.policy .tag{margin-bottom:8px;font-size:16px}
+.policy-return,.policy .link{display:inline-block;margin-top:20px;font-size:16px}
+@media(max-width:950px),(max-height:640px){
+ .policy-layout{display:block;max-width:760px;padding-block:32px}
+ #policy-list{position:static;margin-bottom:36px}
+}
+@media print{
+ .policy-layout{display:block;padding:0}
+ #policy-list,.policy-return{display:none}
+ .policy{break-inside:avoid;padding-block:12pt}
+ .policy .tag{color:black}
+}

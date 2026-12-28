@@ -29,6 +29,7 @@
 - `about.html`: تعريف أصولي، المبادئ وحدود الخدمة، دون اسم مؤسس غير معتمد.
 - `lawyers.html`: شبكة المحامين المعتمدين؛ لا أسماء أو أعداد غير معتمدة.
 - `partners.html`: معلومات الشراكة دون أسماء شركاء مفترضة.
+- `policies.html` يعرض النصوص المقترحة للمراجعة القانونية. تبقى الشروط الحالية وموافقة النموذج منفصلتين عن المسودات.
 - `legal.html`: الشروط والتسعير وسياسة الخصوصية. يلزم عرض البنود على محامٍ قبل النشر.
 - `login.html`: بوابتا المالك والمستأجر، وكلتاهما «قريبًا»؛ لا توجد مصادقة متصلة.
 - `404.html`: صفحة خطأ مخصصة.
@@ -117,7 +118,7 @@ python3 -m http.server 8000 --bind 127.0.0.1
 node --check script.js
 node --check site-config.js
 node --check estimate.js
-npx --yes html-validate@10.5.0 index.html about.html legal.html lawyers.html partners.html login.html 404.html owner.html investors.html apartment.html building.html commercial.html arrears.html
+npx --yes html-validate@10.5.0 index.html about.html legal.html lawyers.html partners.html login.html 404.html owner.html investors.html apartment.html building.html commercial.html arrears.html policies.html
 python3 tools/check-links.py
 python3 tools/check-owner-paths.py
 python3 tools/check-budgets.py
