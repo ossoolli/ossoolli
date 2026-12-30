@@ -17,3 +17,7 @@ svg{width:22px;vertical-align:middle}
 @media(prefers-color-scheme:dark){body{background:#091c29;color:#edfffe}article,section{background:#123246}a{color:#8de5cf}img{background:white;border-radius:10px}}
 .draft{white-space:pre-wrap;overflow-wrap:anywhere;line-height:2;padding:1rem;border-inline-start:3px solid #84aba2}
 li details{padding-block:10px}
+.shortcuts{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr))}
+.shortcuts a{padding:18px;background:#075e57;color:white;border-radius:12px;text-decoration:none;font-family:Cairo,sans-serif}
+.shortcuts a:hover,.shortcuts a:focus{background:#13465d}
+button:disabled{opacity:.55;cursor:not-allowed}

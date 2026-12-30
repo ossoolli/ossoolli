@@ -42,3 +42,10 @@ test('sign-in cookie is short lived and not readable by scripts',async()=>{
  assert.equal(r.status,303)
  assert.match(r.headers.get('set-cookie'),/Secure; HttpOnly; SameSite=Strict; Path=\/; Max-Age=900/)
 })
+test('logout removes the session cookie only on same-origin POST',async()=>{
+ const close=from=>handle(new Request(origin+'/logout',{method:'POST',headers:{Origin:from}}),env)
+ assert.equal((await close('https://other.invalid')).status,403)
+ const result=await close(origin)
+ assert.equal(result.status,204)
+ assert.match(result.headers.get('set-cookie'),/^__Host-preview=;.*Max-Age=0$/)
+})

@@ -32,7 +32,7 @@ export function HQ(){
  const [data,load]=useState<{pages:number,attachments:number,packages:number[]}>()
  useEffect(()=>{get<NonNullable<typeof data>>('hq').then(load).catch(()=>load(undefined))},[])
  return <><IconFile/> {data&&<p>{data.pages} صفحة · {data.attachments} مرفقاً · {data.packages.length} حزم محفوظة في المصدر</p>}
- <a href="#/policies">قراءة المسودات الـ48 وسجلاتها</a></>
+ <a href="#/policies">قراءة المسودات الـ48 وسجلاتها</a><p><a target="_blank" rel="noopener noreferrer" href="https://github.com/ossoolli/ossoolli-admin-hq">أرشيف المقر العام على GitHub</a></p></>
 }
 export function Detail({record:r,path,stage,allow}:{allow:(v:boolean)=>void,record:RecordView,path:string,stage:number}){
  const [status,set]=useState<SimUnit['status']>('vacant')

@@ -32,6 +32,8 @@ def classify(i,f):
     if p in ('src/contexts/AuthContext.tsx','src/pages/Authentication/Login.tsx'):return 'adapted','apps/erp/preview.py (local authentication only)'
     if p in ('package.json','package-lock.json','index.html','src/main.tsx','.gitignore'): return 'adapted',dest+' (isolated build)'
     if p in ('src/App.tsx','src/router/index.tsx','src/router/routes.tsx'):return 'adapted','apps/erp/src/main.tsx (selected routes)'
+    if p=='src/pages/Index.tsx':return 'adapted','apps/website/Welcome.tsx (role-specific home)'
+    if p in ('src/pages/Authentication/Register.tsx','src/pages/Users/Profile.tsx'):return 'adapted','apps/erp/src/Account.tsx (invitation simulation and session controls)'
     if p.startswith('src/pages/'):
         if p.split('/')[2] in ('Audit','Dashboard.tsx','Finance','Legal','Operations','Owners','Properties','Tenants'):
             return 'adapted','apps/erp/src/main.tsx + Workspace.tsx (limited simulation only)'

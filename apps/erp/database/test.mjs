@@ -50,5 +50,26 @@ for(const [n,expected] of [[1,0],[2,1],[3,0]]){
  assert.equal((await db.query('select * from storage.objects')).rows.length,expected)
  await assert.rejects(db.query("update public.preview_accounts set kind='admin'"),{code:'42501'})
 }
-await db.close()
 console.log('Private storage policy PASS (mock storage schema)')
+await db.exec('reset role')
+await db.exec(readFileSync(new URL('./003_records.sql',import.meta.url),'utf8'))
+await db.exec(`insert into membership values (${id(6)},${id(10)},'finance'),(${id(7)},${id(10)},'legal'),(${id(8)},${id(11)},'legal');
+ insert into invoices select id,id,rent from contracts;
+ insert into cases select id,id,'draft' from contracts;
+ insert into claims select id,id,'unverified' from cases;
+ set role anon;`)
+const tables=['invoices','cases','claims']
+for(const table of tables){
+ await assert.rejects(db.query('select * from ossoolli_preview.'+table),{code:'42501'})
+}
+await db.exec('reset role; set role authenticated')
+for(const [n,bills,legal] of [[1,[21],[]],[2,[21],[]],[3,[21,22],[21,22]],[4,[22],[]],[5,[],[]],[6,[21,22],[]],[7,[],[21,22]],[8,[],[23]]]){
+ await db.exec('set test.subject='+id(n))
+ for(const table of tables){
+   const {rows}=await db.query('select id from '+table+' order by id')
+   assert.deepEqual(rows.map(r=>Number(r.id.slice(-2))),table==='invoices'?bills:legal)
+   await assert.rejects(db.query('delete from '+table),{code:'42501'})
+ }
+}
+await db.close()
+console.log('Invoices, legal cases and claims RLS PASS')

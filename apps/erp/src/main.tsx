@@ -1,3 +1,4 @@
+import {Register,Profile} from './Account'
 import {CaseReview,Approvals,Documents,Decision} from './Portal'
 import {createRoot} from 'react-dom/client'
 import {useState,useEffect} from 'react'
@@ -9,7 +10,7 @@ import IconHome from './components/Icon/IconHome'
 import './theme.css'
 
 const routes:Record<string,string>={
- '/':'الرئيسية','/dashboard':'الإدارة','/owners':'المالك','/properties':'العقار',
+ '/':'الرئيسية','/users/profile':'حسابي','/auth/register':'الدعوات','/dashboard':'الإدارة','/owners':'المالك','/properties':'العقار',
  '/operations/smart-lease':'العقد','/tenants':'المستأجر','/finance/invoices':'المالية',
  '/collections':'التحصيل','/legal/ops':'القانون','/insurance':'التأمين',
  '/portal/ledger':'المحاسبة','/portal/dms':'المستندات','/portal/approvals':'الموافقات','/tech':'التقنية','/security':'الأمن',
@@ -53,13 +54,13 @@ function Workspace({role,record}:{role:string,record:RecordView}){
  const [stage,set]=useState(0)
  const [decision,decide]=useState<Decision>('pending')
  const [ready,allow]=useState(true)
- const [path,go]=useState(location.hash.slice(1)||'/')
+ const [path,go]=useState(location.hash==='#/starter'?'/':location.hash.slice(1)||'/')
  useEffect(()=>{
-   const sync=()=>go(location.hash.slice(1)||'/')
+   const sync=()=>go(location.hash==='#/starter'?'/':location.hash.slice(1)||'/')
    window.addEventListener('hashchange',sync)
    return ()=>window.removeEventListener('hashchange',sync)
  },[])
- const allowed=roles[role]
+ const allowed=Array.from(new Set([...roles[role],'/users/profile']))
  const next=steps[stage]
  const info:Record<string,string>={
  '/owners':owner.full_name+' · '+owner.id,
@@ -80,6 +81,8 @@ function Workspace({role,record}:{role:string,record:RecordView}){
  <main>{!allowed.includes(path)?<section>المسار غير متاح لهذا الدور</section>:path==='/'?<Welcome start={role}/>:
  <section><h1>{routes[path]}</h1><p>{info[path]}</p>
  {path==='/policies'&&<Policies/>}
+ {path==='/users/profile'&&<Profile role={role} unit={record.unit} links={allowed.map(p=>routes[p])}/>}
+ {path==='/auth/register'&&<Register/>}
  {path==='/portal/approvals'&&<Approvals id={record.id} value={decision} decide={decide}/>}
  {path==='/portal/dms'&&<Documents id={record.id}/>}
  {path==='/legal/ops'&&<CaseReview/>}
@@ -93,4 +96,9 @@ function Workspace({role,record}:{role:string,record:RecordView}){
  <button disabled={stage===1&&!ready} onClick={()=>set(stage+1)}>{next[1]}</button>:<a href={'#'+next[0]}>التالي · {routes[next[0]]}</a>}</article>}
  </section>}</main></>
 }
+if('BroadcastChannel' in window){
+ const sessions=new BroadcastChannel('preview-session')
+ sessions.onmessage=e=>{if(e.data==='closed')document.body.textContent='انتهت جلسة العرض.'}
+}
+window.addEventListener('pageshow',e=>{if(e.persisted)location.reload()})
 createRoot(document.getElementById('root')!).render(<App/>)

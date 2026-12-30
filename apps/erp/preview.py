@@ -47,6 +47,10 @@ def server(passwords,port=0):
             self.send_header('Content-Security-Policy',"default-src 'self'; frame-ancestors 'none'; object-src 'none'; base-uri 'none'; form-action 'none'")
             self.end_headers()
             self.wfile.write(body)
+        def do_POST(self):
+            if self.path!='/logout' or self.headers.get('Origin')!='http://127.0.0.1:'+str(self.server.server_port):
+                return self.respond(403)
+            self.do_GET()
         def do_GET(self):
             if self.headers.get('Host')!='127.0.0.1:'+str(self.server.server_port): return self.respond(403)
             if self.headers.get('Sec-Fetch-Site')=='cross-site': return self.respond(403)
@@ -59,6 +63,9 @@ def server(passwords,port=0):
             if not hmac.compare_digest(digest(password,salt),hashes.get(user,b'')):
                 failures.append(time.monotonic())
                 return self.respond(401)
+            if self.command=='POST':
+                hashes.pop(user,None)
+                return self.respond(204,b'')
             role,scope=accounts[user]
             if self.path=='/api/me':
                 return self.respond(200,dict(role=role,keys=[scope] if scope else list(records)))

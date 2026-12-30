@@ -23,7 +23,11 @@ export async function handle(request,env,send=fetch){
    'Set-Cookie':'__Host-preview='+session+'; Secure; HttpOnly; SameSite=Strict; Path=/; Max-Age='+age}})
  if(request.method==='POST'){
     if(request.headers.get('Origin')!==origin)return json(null,403)
-    if(path==='/logout')return redirect('',0)
+    if(path==='/logout'){
+       const headers=redirect('',0).headers
+       headers.delete('Location')
+       return new Response(null,{status:204,headers})
+    }
     if(path!=='/session'||!request.headers.get('Content-Type')?.startsWith('application/x-www-form-urlencoded'))return json(null,400)
     const data=await request.formData()
     const response=await remote('/auth/v1/token?grant_type=password',{method:'POST',

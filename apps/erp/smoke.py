@@ -64,5 +64,41 @@ with sync_playwright() as pw:
         assert 'TEST-O' not in page.locator('body').inner_text()
         assert not errors,errors
         print(width,theme,'PASS')
+    for user,(role,key) in accounts.items():
+        page=browser.new_page(http_credentials=dict(username=user,password=passwords[user]),viewport={'width':360,'height':820})
+        page.set_default_timeout(5000)
+        page.goto(url+'#/starter')
+        page.get_by_text('بوابة '+role,exact=True).wait_for()
+        assert page.evaluate('document.documentElement.scrollWidth<=innerWidth')
+        page.locator('.shortcuts a').first.click()
+        page.locator('main h1').wait_for()
+        page.goto(url+'#/auth/register')
+        if user=='admin':
+            page.locator('article select').select_option(label='المستأجر')
+            page.get_by_text('معاينة دعوة').click()
+            page.get_by_text('مسودة دعوة إلى بوابة المستأجر',exact=False).wait_for()
+            assert page.locator('input,form').count()==0
+            page.get_by_text('إلغاء المسودة').click()
+            assert page.locator('aside').count()==0
+            page.goto(url+'#/hq')
+            page.get_by_text('أرشيف المقر العام',exact=False).wait_for()
+            page.goto(url+'#/owners')
+            page.locator('article button').click()
+            page.locator('body > div > label select').select_option('B')
+            page.get_by_text('TEST-U-B',exact=False).first.wait_for()
+            assert 'TEST-U-A' not in page.locator('body').inner_text()
+            page.locator('article button').wait_for()
+        else:
+            page.get_by_text('المسار غير متاح',exact=False).wait_for()
+        page.goto(url+'#/users/profile')
+        page.locator('details summary').click()
+        assert ('الدعوات' in page.locator('details').inner_text())==(user=='admin')
+        if key: assert 'TEST-U-'+key in page.locator('main').inner_text()
+        assert api.post(url+'logout').status==403
+        page.get_by_text('إنهاء الجلسة').click()
+        page.get_by_text('انتهت جلسة العرض',exact=False).wait_for()
+        assert request(user,'api/me').status==401
+        page.close()
+    print('Role home, invitations, profile, logout and account switching PASS')
     browser.close()
 server.shutdown()
