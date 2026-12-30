@@ -12,6 +12,7 @@ function run(path,kind='owner',scope='A',valid=true){
     if(p==='/auth/v1/user')return Response.json({id:'test',user_metadata:{role:'admin'}},{status:valid?200:401})
     if(p==='/rest/v1/preview_issued'||p==='/rest/v1/preview_receipts'||p==='/rest/v1/preview_adjustments'||p==='/rest/v1/preview_statements')return Response.json([])
     if(p==='/rest/v1/preview_leases')return Response.json(scope==='A'?[{id:'A',unit:'u',rent:300}]:[])
+    if(p==='/rest/v1/rpc/tenant_receipts')return Response.json([{receipt_id:'A-1',due_on:'2020-01-01',amount_fils:'500',value_date:'2020-02-01',fee:'private'}])
     if(p==='/rest/v1/preview_accounts')return Response.json([{kind,scope}])
     if(p==='/storage/v1/object/authenticated/ossoolli-preview/drafts.json')return Response.json(Array.from({length:48},()=>({title:'test',body:'test'})))
     throw Error('unexpected route')
@@ -170,4 +171,10 @@ test('form posts require same-origin browser headers and an authenticated synthe
   if(status===201)assert.equal(data.reference,key)
   else assert.equal(data,null)
  }
+})
+test('tenant receives only scoped receipt fields, never bank or owner metadata',async()=>{
+ const row=await (await run('/api/records/A','tenant')).json()
+ assert.deepEqual(row.tenantReceipts,[{receipt_id:'A-1',due_on:'2020-01-01',amount_fils:'500',value_date:'2020-02-01'}])
+ assert.deepEqual(Object.keys(row).sort(),['id','rent','tenantReceipts','unit'])
+ assert.equal((await run('/api/records/B','tenant')).status,404)
 })

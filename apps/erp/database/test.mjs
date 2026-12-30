@@ -114,6 +114,7 @@ await db.exec(readFileSync(new URL('./009_adjustments.sql',import.meta.url),'utf
 await db.exec(readFileSync(new URL('./010_booking.sql',import.meta.url),'utf8'))
 await db.exec(readFileSync(new URL('./011_requests.sql',import.meta.url),'utf8'))
 await db.exec(readFileSync(new URL('./012_issue.sql',import.meta.url),'utf8'))
+await db.exec(readFileSync(new URL('./013_split.sql',import.meta.url),'utf8'))
 await db.exec(`insert into accounting_periods select c.id,d::date from contracts c cross join
  unnest(array['2020-01-01','2020-02-01','2020-03-01','2027-01-01','2027-02-01','2027-03-01']) d`)
 await db.exec(`
@@ -136,7 +137,7 @@ await entry('charge',500000,'month')
 assert.equal((await entry('charge',500000,'month2')).rows.length,0)
 await check(['0','0','0','review'])
 const first=(await entry('payment',100005,'line1')).rows[0].id
-await assert.rejects(entry('payment',400000,'over'),/allocation exceeds balance/)
+await assert.rejects(entry('payment',400000,'over'),/ALLOCATION_EXCEEDS_TRANSACTION/)
 await check(['100005','10001','90004','review'])
 await entry('reversal',100005,'reverse',first)
 await entry('payment',500000,'line2')
@@ -244,4 +245,30 @@ console.log('Intake: consent, idempotency, duplicates, throttling, assigned staf
 await db.exec('reset role;set constraints all immediate')
 assert.equal((await db.query('select count(*)::int as n from issued_statements')).rows[0].n,2)
 await assert.rejects(db.exec('delete from issued_statements'),/append only/)
+await db.exec(`
+ insert into bank_lines values('MOCK-split',${id(21)},1,${id(1)},'credit',100,'2020-02-06','2020-01-25');
+ insert into ledger(contract_id,version,due_on,kind,fils,source_ref)
+ values(${id(21)},1,'2020-02-01','charge',1000,'MOCK-feb');
+`)
+const split=(x,y,k=71)=>db.query(`select allocate_mock(${id(21)},'MOCK-split',${id(k)},jsonb_build_array(
+ jsonb_build_object('charge',(select id::text from ledger where source_ref='MOCK-overdue'),'fils',$1::text),
+ jsonb_build_object('charge',(select id::text from ledger where source_ref='MOCK-feb'),'fils',$2::text)))`,[x,y])
+await assert.rejects(split('60','41'),/ALLOCATION_EXCEEDS_TRANSACTION/)
+const remaining=async()=>Number((await db.query("select remaining_credit('MOCK-split') as n")).rows[0].n)
+assert.equal(await remaining(),100)
+await split('60','40')
+await split('60','40')
+assert.equal(await remaining(),0)
+await assert.rejects(split('10','90'),/IDEMPOTENCY_CONFLICT/)
+await assert.rejects(split('60','40',72),/ALLOCATION_EXCEEDS_TRANSACTION/)
+await db.exec('set role authenticated;set test.subject='+id(2))
+const slips=await db.query('select * from public.tenant_receipts('+id(21)+')')
+assert.equal(slips.rows.length,5)
+assert.deepEqual(Object.keys(slips.rows[0]),['receipt_id','due_on','amount_fils','value_date'])
+assert.equal((await db.query('select * from public.tenant_receipts('+id(22)+')')).rows.length,0)
+await assert.rejects(split('60','40'),{code:'42501'})
+await db.exec('set test.subject='+id(1))
+assert.equal((await db.query('select * from public.tenant_receipts('+id(21)+')')).rows.length,0)
+await db.exec('reset role')
+console.log('Mixed closed/open split, atomic undo, retry and scoped tenant receipts PASS')
 await db.close()

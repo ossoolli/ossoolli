@@ -43,4 +43,26 @@ try{
  const row=(await a.query('select received,fee,expected_net from issued_statements')).rows
  assert.deepEqual(row,[{received:'300000',fee:'30000',expected_net:'270000'}])
  console.log('Concurrent allocation and concurrent closing serialized, one immutable statement PASS')
+ await a.query(`insert into ledger(contract_id,version,due_on,kind,fils,source_ref)
+ values('${c}',1,'2020-02-01','charge',500000,'MOCK-next')`)
+ const split=(db,k)=>db.query(`select allocate_mock($1,'MOCK-2',$2,jsonb_build_array(
+ jsonb_build_object('charge',(select id::text from ledger where source_ref='MOCK-due'),'fils','50000'),
+ jsonb_build_object('charge',(select id::text from ledger where source_ref='MOCK-next'),'fils','250000')))`,[c,k])
+ await a.query('begin')
+ const first=crypto.randomUUID()
+ await split(a,first)
+ const late=split(b,crypto.randomUUID()).then(()=>'',e=>e.message)
+ for(let n=0;n<50;n++){
+  const {rows}=await a.query('select cardinality(pg_blocking_pids($1)) as blocked',[b.processID])
+  if(rows[0].blocked>0)break
+  if(n===49)throw Error('expected competing split to wait')
+  await new Promise(r=>setTimeout(r,10))
+ }
+ await a.query('set constraints all immediate;commit')
+ assert.match(await late,/ALLOCATION_EXCEEDS_TRANSACTION/)
+ await split(b,first)
+ assert.equal((await a.query("select remaining_credit('MOCK-2') as n")).rows[0].n,'200000')
+ assert.equal((await a.query("select count(*) from adjustments")).rows[0].count,'1')
+ assert.equal((await a.query("select expected_net from issued_statements")).rows[0].expected_net,'270000')
+ console.log('Competing split rolled back entirely, stable closed statement PASS')
 }finally{await a.end();await b.end()}

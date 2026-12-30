@@ -76,6 +76,14 @@ export async function handle(request,env,send=fetch){
     const row=list.find(item=>item.id===id)
     if(!row)return json({code:'NOT_FOUND'},404)
     if(!referral){
+       if(kind==='tenant'){
+         const result=await remote('/rest/v1/rpc/tenant_receipts',{method:'POST',body:JSON.stringify({p_contract:row.id})})
+         if(!result.ok)return json(null,503)
+         const slips=await result.json()
+         if(!Array.isArray(slips))return json(null,503)
+         const tenantReceipts=slips.map(({receipt_id,due_on,amount_fils,value_date})=>({receipt_id,due_on,amount_fils,value_date}))
+         return json({id:row.id,unit:row.unit,rent:row.rent,tenantReceipts})
+       }
        if(!['owner','admin','finance'].includes(kind))return json(row)
        const statement=await remote('/rest/v1/preview_statements?contract_id=eq.'+encodeURIComponent(row.id)+'&order=due_on.desc')
        if(!statement.ok)return json(null,503)

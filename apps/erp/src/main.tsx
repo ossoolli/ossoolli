@@ -100,6 +100,13 @@ function Workspace({role,record}:{role:string,record:RecordView}){
  <nav>{allowed.map(p=><a key={p} aria-current={p===path?'page':undefined} href={'#'+p}>{routes[p]}</a>)}</nav>
  <main>{!allowed.includes(path)?<section>المسار غير متاح لهذا الدور</section>:path==='/'?<Welcome start={role}/>:
  <section><h1>{routes[path]}</h1><p>{info[path]}</p>
+ {record.tenantReceipts&&path==='/tenants'&&<section><h2>إيصالات مطابقة الإيجار التجريبية</h2>
+ <p>تظهر الدفعات المطابقة السارية فقط. لا يمثّل الإيصال إثبات تحويل مصرفي.</p>
+ {!record.tenantReceipts.length&&<p>لا توجد دفعات مطابقة.</p>}
+ {record.tenantReceipts.map(s=><article key={s.receipt_id}>
+ <h3>إيصال <bdi>{s.receipt_id}</bdi></h3>
+ <p>استحقاق {s.due_on} · تاريخ القيمة {s.value_date} · {s.amount_fils} فلس</p>
+ </article>)}</section>}
  {record.statements&&['/dashboard','/collections','/audit/reports','/portal/ledger'].includes(path)&&<section>
  <h2>كشف المطابقة التجريبي · بالفلس</h2>
  {!record.statements.length&&<p>لم تُسجّل استحقاقات لهذا العقد.</p>}

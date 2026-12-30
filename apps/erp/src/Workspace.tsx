@@ -7,7 +7,7 @@ import type {SimUnit} from './engines/DomainSimulator'
 import {Ledger} from './Ledger'
 
 export type Session={intake?:boolean,role:string,keys:string[]}
-export type RecordView={id:string,rent:number,unit:string,referral?:string|null,issued?:Array<{id:string,period:string,expected_net_fils:string}>,receipts?:Array<{receipt_id:string,due_on:string,amount_fils:string}>,adjustments?:Array<{version:number,origin_period:string,settlement_period:string,receipt_delta_fils:string,fee_delta_fils:string,net_delta_fils:string}>,statements?:Array<{version:number,due_on:string,due_fils:string,paid_fils:string,fee_fils:string|null,expected_net_fils:string|null,mock_confirmed_fee_fils:string,mock_confirmed_net_fils:string,state:string}>}
+export type RecordView={id:string,rent:number,unit:string,referral?:string|null,tenantReceipts?:Array<{receipt_id:string,due_on:string,amount_fils:string,value_date:string}>,issued?:Array<{id:string,period:string,expected_net_fils:string}>,receipts?:Array<{receipt_id:string,due_on:string,amount_fils:string}>,adjustments?:Array<{version:number,origin_period:string,settlement_period:string,receipt_delta_fils:string,fee_delta_fils:string,net_delta_fils:string}>,statements?:Array<{version:number,due_on:string,due_fils:string,paid_fils:string,fee_fils:string|null,expected_net_fils:string|null,mock_confirmed_fee_fils:string,mock_confirmed_net_fils:string,state:string}>}
 export async function get<T>(path:string):Promise<T>{
  const response=await fetch('/api/'+path,{cache:'no-store'})
  if(!response.ok) throw Error('No access')
