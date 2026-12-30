@@ -4,7 +4,7 @@ on:
   pull_request:
     branches: [main]
   push:
-    branches: [feature/pro-redesign]
+    branches: [main, feature/pro-redesign]
 
 permissions:
   contents: read
@@ -15,21 +15,26 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Check out repository
-        uses: actions/checkout@v4.4.0
+        uses: actions/checkout@v6.1.0
       - name: Set up Node.js
-        uses: actions/setup-node@v4.4.0
+        uses: actions/setup-node@v6.5.0
         with:
           node-version: 22
       - name: Set up Python
-        uses: actions/setup-python@v5.6.0
+        uses: actions/setup-python@v6.3.0
         with:
           python-version: "3.x"
       - name: Check JavaScript syntax
-        run: node --check script.js
+        run: |
+          node --check script.js
+          node --check site-config.js
+          node --check estimate.js
       - name: Validate HTML
-        run: npx --yes html-validate@10.5.0 index.html about.html legal.html lawyers.html partners.html login.html 404.html
+        run: npx --yes html-validate@10.5.0 index.html about.html legal.html lawyers.html partners.html login.html 404.html owner.html investors.html apartment.html building.html commercial.html arrears.html
       - name: Check internal links, anchors, SEO and CSP hashes
         run: python3 tools/check-links.py
+      - name: Check owner journey paths
+        run: python3 tools/check-owner-paths.py
       - name: Check transfer-size budgets
         run: python3 tools/check-budgets.py
 
@@ -38,9 +43,9 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Check out repository
-        uses: actions/checkout@v4.4.0
+        uses: actions/checkout@v6.1.0
       - name: Set up Node.js
-        uses: actions/setup-node@v4.4.0
+        uses: actions/setup-node@v6.5.0
         with:
           node-version: 22
       - name: Collect and assert Lighthouse results

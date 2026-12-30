@@ -150,7 +150,7 @@
 
     form.addEventListener('focusin', () => {
       if (!startTracked) { startTracked = true; track('form_start'); }
-    }, { once: true });
+    });
 
     const getFormData = () => {
       const data = new FormData(form);
@@ -221,14 +221,19 @@
       }
       setFieldError('phone', '');
       if (data.units && (!/^[0-9]+$/.test(data.units) || !Number.isSafeInteger(Number(data.units)) || Number(data.units) < 1)) {
+        const unitsField = form.elements.namedItem('units');
         setFieldError('units', 'أدخل عددًا صحيحًا أكبر من صفر، مثل ٣، أو اترك الحقل فارغًا.');
-        form.elements.namedItem('units').focus();
+        unitsField.reportValidity();
+        unitsField.focus();
+        setStatus(status, 'أدخل عددًا صحيحًا أكبر من صفر، مثل ٣، أو اترك الحقل فارغًا.', 'error');
         return;
       }
       setFieldError('units', '');
       if (!data.privacy_consent) {
         setFieldError('privacy-consent', 'للمتابعة، حدّد مربع الموافقة بعد الاطلاع على سياسة الخصوصية.');
+        consentField.reportValidity();
         consentField.focus();
+        setStatus(status, 'للمتابعة، حدّد مربع الموافقة بعد الاطلاع على سياسة الخصوصية.', 'error');
         return;
       }
       if (!form.reportValidity()) return;
