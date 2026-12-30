@@ -289,7 +289,7 @@
         startTracked = false;
         track('lead_success');
       } catch (_) {
-        if (sentRevision === revision) showFallback(data);
+        if (sentRevision === revision) showFallback(data, 'لم نتمكن من تأكيد حفظ الطلب. راجع التفاصيل قبل التواصل عبر واتساب.');
         else setStatus(status, 'لم يتأكد حفظ الطلب السابق. راجع التعديلات قبل المحاولة مجددًا.', 'error');
       } finally {
         submitting = false;
