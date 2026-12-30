@@ -43,10 +43,29 @@ function App(){
    return ()=>{active=false}
  },[selected])
  if(error)return <p>تعذر فتح الحساب المحلي. شغّل خادم المعاينة المحمي.</p>
+ if(session&&!session.keys.length)return <p>لا توجد عقود مرتبطة بهذا الحساب حتى الآن.</p>
  if(!session||!record)return <p>تحميل الحساب…</p>
  return <>{session.keys.length>1&&<label>ملف الاختبار <select value={selected} onChange={e=>{load(undefined);select(e.target.value)}}>
  {session.keys.map(k=><option key={k}>{k}</option>)}</select></label>}
+ {session.role==='المالك'&&record.referral!==undefined&&<Referral key={selected} record={record}/>}
  <Workspace key={selected} role={session.role} record={record}/></>
+}
+function Referral({record}:{record:RecordView}){
+ const [state,change]=useState(record.referral||'')
+ async function submit(){
+   change('saving')
+   try{
+     const result=await fetch('/api/referral',{method:'POST',body:record.id})
+     if(!result.ok)throw Error()
+     const updated=await get<RecordView>('records/'+record.id)
+     if(!updated.referral)throw Error()
+     change(updated.referral)
+   }catch{change('error')}
+ }
+ return <section aria-live="polite"><h2>إحالة تجريبية للوحدة</h2>
+ <p>طلب مراجعة فقط. لا يُجرى تقييم ائتماني ولا تُرسل رسائل.</p>
+ {!state?<button onClick={submit}>تسجيل طلب مراجعة</button>:
+ <p>{state==='saving'?'جارٍ التحقق…':state==='error'?'تعذر تأكيد الحفظ. حدّث الصفحة للتحقق.':state==='pending_consent'?'سُجل الطلب بانتظار الموافقات.':'الطلب مسجل.'}</p>}</section>
 }
 function Workspace({role,record}:{role:string,record:RecordView}){
  const owner:Pick<Owner,'id'|'full_name'>={id:record.unit,full_name:'مالك تجريبي'}

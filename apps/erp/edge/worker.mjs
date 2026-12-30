@@ -2,7 +2,6 @@ import {accessStatus} from './access.mjs'
 import counts from '../../../docs/hq/counts.json' with {type:'json'}
 
 const roles={admin:'الإدارة',finance:'المالية',legal:'القانون',owner:'المالك',tenant:'المستأجر'}
-const records={A:{id:'TEST-C-A',unit:'TEST-U-A',rent:300},B:{id:'TEST-C-B',unit:'TEST-U-B',rent:450}}
 const secure={
  'Cache-Control':'private, no-store',
  'X-Content-Type-Options':'nosniff',
@@ -22,7 +21,9 @@ export async function handle(request,env,send=fetch){
     ...(auth&&route!='/auth/v1/token?grant_type=password'?{Authorization:'Bearer '+auth}:{})}})
  const redirect=(session,age)=>new Response(null,{status:303,headers:{...secure,Location:'/portal',
    'Set-Cookie':'__Host-preview='+session+'; Secure; HttpOnly; SameSite=Strict; Path=/; Max-Age='+age}})
- if(request.method==='POST'){
+ const referral=path==='/api/referral'&&request.method==='POST'
+ if(referral&&request.headers.get('Origin')!==origin)return json(null,403)
+ if(request.method==='POST'&&!referral){
     if(request.headers.get('Origin')!==origin)return json(null,403)
     if(path==='/logout'){
        const headers=redirect('',0).headers
@@ -38,7 +39,7 @@ export async function handle(request,env,send=fetch){
     if(!result.access_token)return json(null,401)
     return redirect(result.access_token,Math.min(900,result.expires_in||900))
  }
- if(request.method!=='GET')return json(null,405)
+ if(request.method!=='GET'&&!referral)return json(null,405)
  const pages=new Map([['/','/home.html'],['/login','/login.html'],...['/brand.png','/site.css','/cairo.woff2','/tajawal.woff2'].map(p=>[p,p])])
  async function serve(file){
     const asset=await env.ASSETS.fetch(new Request(new URL(file,origin)))
@@ -59,13 +60,20 @@ export async function handle(request,env,send=fetch){
  if(rows.length!==1)return json(null,403)
  const {kind,scope}=rows[0]
  if(!Object.hasOwn(roles,kind))return json(null,403)
- const personal=['owner','tenant'].includes(kind)
- if(personal&&!Object.hasOwn(records,scope))return json(null,403)
- const keys=personal?[scope]:['A','B']
- if(path==='/api/me')return json({role:roles[kind],keys})
- if(path.startsWith('/api/records/')){
-    const key=path.slice('/api/records/'.length)
-    return keys.includes(key)?json(records[key]):json(null,403)
+ if(['owner','tenant'].includes(kind)&&!['A','B'].includes(scope))return json(null,403)
+ if(referral||path==='/api/me'||path.startsWith('/api/records/')){
+    if(referral&&kind!=='owner')return json(null,403)
+    const leases=await remote('/rest/v1/preview_leases?select=id,unit,rent,referral&order=id')
+    if(!leases.ok)return json(null,503)
+    const list=await leases.json()
+    if(!Array.isArray(list))return json(null,503)
+    if(path==='/api/me')return json({role:roles[kind],keys:list.map(row=>row.id)})
+    const id=referral?await request.text():path.slice('/api/records/'.length)
+    const row=list.find(item=>item.id===id)
+    if(!row)return json(null,403)
+    if(!referral)return json(row)
+    const result=await remote('/rest/v1/preview_referrals',{method:'POST',body:JSON.stringify({property_id:row.unit})})
+    return result.ok?json({saved:true},201):json(null,result.status===409?409:503)
  }
  if(path==='/api/hq')return kind==='admin'?json(counts):json(null,403)
  if(path==='/api/policies'){

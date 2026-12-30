@@ -10,6 +10,7 @@ function run(path,kind='owner',scope='A',valid=true){
  return handle(request,env,async url=>{
     const p=new URL(url).pathname
     if(p==='/auth/v1/user')return Response.json({id:'test',user_metadata:{role:'admin'}},{status:valid?200:401})
+    if(p==='/rest/v1/preview_leases')return Response.json(scope==='A'?[{id:'A',unit:'u',rent:300}]:[])
     if(p==='/rest/v1/preview_accounts')return Response.json([{kind,scope}])
     if(p==='/storage/v1/object/authenticated/ossoolli-preview/drafts.json')return Response.json(Array.from({length:48},()=>({title:'test',body:'test'})))
     throw Error('unexpected route')
@@ -85,4 +86,30 @@ test('Access binds a signed user identity to the right issuer, audience and life
    assert.equal(await check(claims),403)
  }
  assert.equal(await check({},other.publicKey),403)
+})
+test('owner referral requires origin, visible lease and confirmed database response',async()=>{
+ for(const [kind,key,site,dbStatus,expected] of [
+  ['owner','A',origin,201,201],['owner','B',origin,201,403],
+  ['owner','A','https://other.invalid',201,403],['tenant','A',origin,201,403],
+  ['owner','A',origin,409,409],['owner','A',origin,500,503]
+ ]){
+  let writes=0
+  const request=new Request(origin+'/api/referral',{method:'POST',body:key,
+   headers:{Cookie:'__Host-preview=synthetic',Origin:site}})
+  const response=await handle(request,env,async(url,init)=>{
+   assert.equal(init.headers.Authorization,'Bearer synthetic')
+   switch(new URL(url).pathname){
+    case '/auth/v1/user':return Response.json({id:'test'})
+    case '/rest/v1/preview_accounts':return Response.json([{kind,scope:'A'}])
+    case '/rest/v1/preview_leases':return Response.json([{id:'A',unit:'unit-A'}])
+    case '/rest/v1/preview_referrals':
+     writes++
+     assert.deepEqual(JSON.parse(init.body),{property_id:'unit-A'})
+     return new Response(null,{status:dbStatus})
+    default:throw Error('unexpected request')
+   }
+  })
+  assert.equal(response.status,expected)
+  assert.equal(writes,expected===403?0:1)
+ }
 })

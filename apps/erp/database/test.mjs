@@ -71,5 +71,38 @@ for(const [n,bills,legal] of [[1,[21],[]],[2,[21],[]],[3,[21,22],[21,22]],[4,[22
    await assert.rejects(db.query('delete from '+table),{code:'42501'})
  }
 }
-await db.close()
 console.log('Invoices, legal cases and claims RLS PASS')
+await db.exec('reset role')
+for(const file of ['004_workflow','005_gateway'])
+ await db.exec(readFileSync(new URL('./'+file+'.sql',import.meta.url),'utf8'))
+await db.exec(`
+ insert into properties select id,workspace_id,owner_user from contracts;
+ update contracts set property_id=id;
+ insert into collections(id,invoice_id,proposed_amount) select id,id,amount from invoices;
+ insert into arrears select id,id,current_date from invoices;
+ insert into documents select id,id,'contract' from contracts;
+ insert into audit_events(id,workspace_id,event_type) select id,workspace_id,'review' from contracts;
+ update preview_accounts set kind='tenant',scope='A' where user_id=${id(2)};
+ set role anon;`)
+for(const table of ['preview_leases','preview_referrals'])
+ await assert.rejects(db.query('select * from public.'+table),{code:'42501'})
+await db.exec('reset role;set role authenticated')
+for(const [n,props,bills,docs,audit,total] of [
+ [1,1,1,1,0,300],[2,0,1,1,0,300],[3,2,2,2,2,750],[4,1,1,1,0,450],
+ [5,0,0,0,0,0],[6,0,2,2,0,750],[7,0,0,2,0,0],[8,0,0,1,0,0]
+]){
+ await db.exec('set test.subject='+id(n))
+ for(const [table,count] of Object.entries({properties:props,collections:bills,arrears:bills,documents:docs,audit_events:audit,preview_leases:n<=2?1:0})){
+  assert.equal((await db.query('select * from '+table)).rows.length,count,table+' '+n)
+  if(table!=='preview_leases') await assert.rejects(db.query('delete from '+table),{code:'42501'})
+ }
+ assert.deepEqual((await db.query('select invoiced from invoice_report')).rows.map(r=>Number(r.invoiced)),total?[total]:[])
+ await assert.rejects(db.query('insert into preview_referrals(property_id) values ('+id(22)+')'),{code:'42501'})
+ if(n===1){
+  await db.exec('insert into preview_referrals(property_id) values ('+id(21)+')')
+  assert.equal((await db.query('select referral from preview_leases')).rows[0].referral,'pending_consent')
+ }
+ if(n===2)assert.equal((await db.query('select referral from preview_leases')).rows[0].referral,null)
+}
+await db.close()
+console.log('Properties, collection drafts, arrears, documents, audit, reporting and referral isolation PASS')

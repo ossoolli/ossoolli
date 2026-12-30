@@ -7,7 +7,7 @@ import type {SimUnit} from './engines/DomainSimulator'
 import {Ledger} from './Ledger'
 
 export type Session={role:string,keys:string[]}
-export type RecordView={id:string,rent:number,unit:string}
+export type RecordView={id:string,rent:number,unit:string,referral?:string|null}
 export async function get<T>(path:string):Promise<T>{
  const response=await fetch('/api/'+path,{cache:'no-store'})
  if(!response.ok) throw Error('No access')
