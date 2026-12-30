@@ -106,7 +106,12 @@ function Workspace({role,record}:{role:string,record:RecordView}){
  <h3>{s.due_on} · نسخة العقد {s.version}</h3>
  <p>المستحق {s.due_fils} · المطابق {s.paid_fils}</p>
  <p>عمولة المالك المتوقعة {s.fee_fils??'غير محددة'} · الصافي المتوقع {s.expected_net_fils??'غير محدد'}</p>
+ <p>تأكيد تجريبي فقط · الخصم {s.mock_confirmed_fee_fils} · الإيداع {s.mock_confirmed_net_fils}</p>
  <p>{s.state==='matched_mock'?'مطابقة اصطناعية فقط':s.state==='awaiting_bank'?'بانتظار تأكيد البنك':'تحتاج مراجعة'}</p>
+ </article>)}
+ {record.adjustments?.map(a=><article key={a.origin_period+a.settlement_period+a.version}>
+ <h3>تسوية {a.settlement_period} عن استحقاق {a.origin_period}</h3>
+ <p>فرق المحصّل {a.receipt_delta_fils} · فرق العمولة {a.fee_delta_fils} · فرق الصافي {a.net_delta_fils}</p>
  </article>)}</section>}
  {path==='/policies'&&<Policies/>}
  {path==='/users/profile'&&<Profile role={role} unit={record.unit} links={allowed.map(p=>routes[p])}/>}

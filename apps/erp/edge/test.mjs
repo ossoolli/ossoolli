@@ -10,7 +10,7 @@ function run(path,kind='owner',scope='A',valid=true){
  return handle(request,env,async url=>{
     const p=new URL(url).pathname
     if(p==='/auth/v1/user')return Response.json({id:'test',user_metadata:{role:'admin'}},{status:valid?200:401})
-    if(p==='/rest/v1/preview_statements')return Response.json([])
+    if(p==='/rest/v1/preview_adjustments'||p==='/rest/v1/preview_statements')return Response.json([])
     if(p==='/rest/v1/preview_leases')return Response.json(scope==='A'?[{id:'A',unit:'u',rent:300}]:[])
     if(p==='/rest/v1/preview_accounts')return Response.json([{kind,scope}])
     if(p==='/storage/v1/object/authenticated/ossoolli-preview/drafts.json')return Response.json(Array.from({length:48},()=>({title:'test',body:'test'})))
@@ -28,7 +28,7 @@ test('closed without configuration or session',async()=>{
 test('ignore metadata, enforce scope before serving assets or API',async()=>{
  for(const kind of ['owner','tenant']){
    assert.equal((await run('/api/records/A',kind)).status,200)
-   assert.equal((await run('/api/records/B',kind)).status,403)
+   assert.equal((await run('/api/records/B',kind)).status,404)
    assert.equal((await run('/api/hq',kind)).status,403)
    assert.equal((await run('/api/policies',kind)).status,403)
  }
@@ -90,7 +90,7 @@ test('Access binds a signed user identity to the right issuer, audience and life
 })
 test('owner referral requires origin, visible lease and confirmed database response',async()=>{
  for(const [kind,key,site,dbStatus,expected] of [
-  ['owner','A',origin,201,201],['owner','B',origin,201,403],
+  ['owner','A',origin,201,201],['owner','B',origin,201,404],
   ['owner','A','https://other.invalid',201,403],['tenant','A',origin,201,403],
   ['owner','A',origin,409,409],['owner','A',origin,500,503]
  ]){
@@ -111,6 +111,28 @@ test('owner referral requires origin, visible lease and confirmed database respo
    }
   })
   assert.equal(response.status,expected)
-  assert.equal(writes,expected===403?0:1)
+  assert.equal(writes,[403,404].includes(expected)?0:1)
+ }
+})
+test('owner-only statements, no transfer commands and scoped logout',async()=>{
+ for(const role of ['owner','tenant','admin','finance','legal']){
+  const response=await run('/api/records/A',role)
+  assert.equal(response.status,200)
+  const record=await response.json()
+  for(const field of ['statements','adjustments'])
+   assert.equal(Object.hasOwn(record,field),['owner','finance','admin'].includes(role))
+ }
+ let revoked=false
+ const logout=await handle(new Request(origin+'/logout',{method:'POST',headers:{Origin:origin,Cookie:'__Host-preview=synthetic'}}),env,async(url,init)=>{
+   assert.equal(new URL(url).search,'?scope=local')
+   assert.equal(init.headers.Authorization,'Bearer synthetic')
+   revoked=true
+   return new Response(null,{status:204})
+ })
+ assert.equal(revoked,true)
+ assert.equal(logout.status,204)
+ for(const path of ['/api/deductions','/api/reconciliation','/api/transfers']){
+   const response=await handle(new Request(origin+path,{method:'POST',headers:{Origin:origin}}),env,()=>assert.fail('unexpected upstream'))
+   assert.ok(response.status>=400)
  }
 })

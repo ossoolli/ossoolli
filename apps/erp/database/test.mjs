@@ -108,12 +108,14 @@ console.log('Properties, collection drafts, arrears, documents, audit, reporting
 await db.exec('reset role')
 await db.exec('reset role')
 await db.exec(readFileSync(new URL('./006_ledger.sql',import.meta.url),'utf8'))
+await db.exec(readFileSync(new URL('./007_reviews.sql',import.meta.url),'utf8'))
+await db.exec(readFileSync(new URL('./008_periods.sql',import.meta.url),'utf8'))
 await db.exec(`
  insert into units select id,id from properties;
- insert into contract_versions select id,1,id,id from contracts;
- insert into approvals select id,id,1,'mandate',now(),owner_user from contracts;
+ insert into contract_versions select id,1,id,id,'2019-01-01' from contracts where id<>${id(22)};
+ insert into approvals select id,id,1,'mandate',now(),owner_user from contracts where id<>${id(22)};
  insert into bank_mandates(contract_id,version,approval,basis_points,cap_fils,valid_from,valid_until,status,owner_user)
- select id,1,id,1000,50000,'2027-01-01','2027-12-31','mock_active',owner_user from contracts;
+ select id,1,id,1000,null,'2019-01-01','2027-12-31','mock_active',owner_user from contracts where id<>${id(22)};
  insert into bank_lines select 'MOCK-credit',id,1,owner_user,'credit',500000,now() from contracts where id=${id(21)};
 `)
 const entry=(kind,fils,ref,reverse=null)=>db.query(`
@@ -150,7 +152,6 @@ for(const n of [1,2,3,4,5,6,7,8]){
 }
 console.log('Ledger: partial, rounding, reversal, duplicate payment, bank confirmation and RLS PASS')
 await db.exec('reset role')
-await db.exec(readFileSync(new URL('./007_reviews.sql',import.meta.url),'utf8'))
 await db.exec(`insert into ledger(contract_id,version,due_on,kind,fils,source_ref)
  values(${id(21)},1,'2020-01-01','charge',500000,'MOCK-overdue')`)
 const advance=n=>db.exec(`insert into case_steps(contract_id,version,step) values(${id(21)},1,${n})`)
@@ -162,4 +163,50 @@ const hold=()=>db.exec(`insert into deduction_reviews values(${id(21)},1,'2027-0
 await hold()
 await assert.rejects(hold(),{code:'23505'})
 console.log('Overdue review, step order, missing lawsuit approval and duplicate hold PASS')
+await db.exec(`
+ insert into contract_versions values(${id(22)},2,${id(22)},${id(22)},'2027-02-12'),
+ (${id(22)},3,${id(22)},${id(22)},'2027-02-19');
+ insert into ledger(contract_id,version,due_on,kind,fils,source_ref)
+ values(${id(22)},2,'2027-02-12','charge',123,'MOCK-month'),
+ (${id(22)},3,'2027-03-01','charge',456,'MOCK-next');
+`)
+await assert.rejects(db.exec(`insert into ledger(contract_id,version,due_on,kind,fils,source_ref)
+ values(${id(22)},3,'2027-02-20','charge',789,'MOCK-bad')`),/VERSION_MISMATCH/)
+await db.exec(`insert into period_closures(contract_id,version,period) values(${id(22)},2,'2027-02-01')`).then(
+ ()=>assert.fail('missing mandate'),err=>assert.match(err.message,/PERIOD_NOT_READY/))
+console.log('First partial month and version selection PASS')
+await db.exec("insert into period_closures(contract_id,version,period) values("+id(21)+",1,'2027-01-01')")
+await assert.rejects(entry("payment",1,"late"),/PERIOD_CLOSED/)
+await db.exec(readFileSync(new URL('./009_adjustments.sql',import.meta.url),'utf8'))
+await db.exec(`insert into period_closures(contract_id,version,period) values(${id(21)},1,'2020-01-01')`)
+const adjust=(amount,key)=>db.query(`insert into adjustments(original_id,source_ref,receipt_delta,reason,received_at)
+ select id,$1,$2,'correction','2020-02-01' from ledger where source_ref='MOCK-overdue' returning fee_delta`,['MOCK-'+key,amount])
+for(const [amount,key,delta] of [[5,'a',1],[5,'b',0],[5,'c',1],[-10,'d',-1]]){
+ assert.equal(Number((await adjust(amount,key)).rows[0].fee_delta),delta)
+}
+assert.equal((await adjust(5,'a')).rows.length,0)
+await assert.rejects(adjust(4,'a'),/IDEMPOTENCY_CONFLICT/)
+await assert.rejects(adjust(-6,'e'),/OUT_OF_RANGE/)
+await assert.rejects(db.exec('delete from adjustments'),/append only/)
+assert.equal((await db.query('select id from adjustment_postings group by id,kind having sum((2*debit-1)*fils)<>0')).rows.length,0)
+assert.equal(Number((await db.query("select paid from owner_statement where due_on='2020-01-01'")).rows[0].paid),0)
+await db.exec('set role authenticated')
+for(const n of [1,2,4]){
+ await db.exec('set test.subject='+id(n))
+ const {rows}=await db.query("select receipt_delta_fils,fee_delta_fils,net_delta_fils from preview_adjustments where settlement_period=date_trunc('month',now() at time zone 'Asia/Amman')::date")
+ assert.deepEqual(rows.map(Object.values),n===1?[['5','1','4']]:[])
+ await assert.rejects(db.query('select source_ref from adjustments'),{code:'42501'})
+}
+console.log('T-ADJ 01-05: sequential deltas, reversal, closed original, scope, replay PASS')
+await db.exec('reset role')
+for(const [amount,rate,fee] of [
+ ['500000',1000,'50000'],['15',1000,'2'],['14',1000,'1'],['5',1000,'1'],
+ ['1',1200,'0'],['333333',1000,'33333'],['0',1000,'0'],['500000',0,'0'],
+ ['9007199254740991',1200,'1080863910568919'],['9007199254740993',1200,'1080863910568919']
+]){
+ const result=await db.query('select round($1::numeric*$2::numeric/10000)::text as fee',[amount,rate])
+ assert.equal(result.rows[0].fee,fee)
+ assert.equal(((BigInt(amount)*BigInt(rate)+5000n)/10000n).toString(),fee)
+}
+console.log('T-CALC 01–06,08–10 and above MAX_SAFE_INTEGER PASS. 07 pending decision')
 await db.close()

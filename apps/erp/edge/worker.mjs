@@ -26,6 +26,7 @@ export async function handle(request,env,send=fetch){
  if(request.method==='POST'&&!referral){
     if(request.headers.get('Origin')!==origin)return json(null,403)
     if(path==='/logout'){
+       if(auth)await remote('/auth/v1/logout?scope=local',{method:'POST'}).catch(()=>null)
        const headers=redirect('',0).headers
        headers.delete('Location')
        return new Response(null,{status:204,headers})
@@ -70,12 +71,14 @@ export async function handle(request,env,send=fetch){
     if(path==='/api/me')return json({role:roles[kind],keys:list.map(row=>row.id)})
     const id=referral?await request.text():path.slice('/api/records/'.length)
     const row=list.find(item=>item.id===id)
-    if(!row)return json(null,403)
+    if(!row)return json({code:'NOT_FOUND'},404)
     if(!referral){
        if(!['owner','admin','finance'].includes(kind))return json(row)
        const statement=await remote('/rest/v1/preview_statements?contract_id=eq.'+encodeURIComponent(row.id)+'&order=due_on.desc')
        if(!statement.ok)return json(null,503)
-       return json({...row,statements:await statement.json()})
+       const adjustments=await remote('/rest/v1/preview_adjustments?contract_id=eq.'+encodeURIComponent(row.id)+'&order=settlement_period.desc')
+       if(!adjustments.ok)return json(null,503)
+       return json({...row,statements:await statement.json(),adjustments:await adjustments.json()})
     }
     const result=await remote('/rest/v1/preview_referrals',{method:'POST',body:JSON.stringify({property_id:row.unit})})
     return result.ok?json({saved:true},201):json(null,result.status===409?409:503)
