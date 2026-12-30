@@ -185,3 +185,10 @@ footer{font-size:17px}
 .yield-input small{display:block;margin-top:10px}
 #net-result,#year-result,#yield-result{overflow-wrap:anywhere}
 #year-result,#yield-result:not(:empty){font-weight:500;color:var(--ink);margin-top:14px}
+
+.hero-statement {background:linear-gradient(135deg,#082b40,#075449);color:#fff;border-top:5px solid #d8b574}
+.hero-statement :is(h2,p,dt,dd,strong,span,a){color:#fff}
+.hero-statement :is(.statement-badge,.statement-status,dd){background:#ffffff12}
+.service-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,19rem),1fr));gap:1rem;margin-block:2rem}
+.service-grid article{padding:1.5rem;border:1px solid #718b924d;border-block-start:4px solid #258574;border-radius:1rem}
+.service-grid p{margin-block:1rem;line-height:1.9}

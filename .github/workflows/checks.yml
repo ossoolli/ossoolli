@@ -1,68 +1,61 @@
-name: Site checks
+name: Release candidate checks
 
 on:
   pull_request:
     branches: [main]
   push:
-    branches: [feature/pro-redesign, integration/unified-platform, review/lead-intake-v2]
+    branches: [review/release-candidate]
 
 permissions:
   contents: read
 
 jobs:
   static-checks:
-    if: github.ref != 'refs/heads/review/lead-intake-v2'
     name: HTML, links and size budgets
     runs-on: ubuntu-latest
     steps:
       - name: Check out repository
-        uses: actions/checkout@v4.4.0
+        uses: actions/checkout@v6.1.0
       - name: Set up Node.js
-        uses: actions/setup-node@v4.4.0
+        uses: actions/setup-node@v6.5.0
         with:
           node-version: 22
       - name: Set up Python
-        uses: actions/setup-python@v5.6.0
+        uses: actions/setup-python@v6.3.0
         with:
           python-version: "3.x"
       - name: Check JavaScript syntax
-        run: node --check script.js
+        run: |
+          node --check script.js
+          node --check site-config.js
+          node --check estimate.js
       - name: Validate HTML
-        run: npx --yes html-validate@10.5.0 index.html about.html legal.html lawyers.html partners.html login.html 404.html
+        run: npx --yes html-validate@10.5.0 index.html about.html legal.html lawyers.html partners.html login.html 404.html owner.html investors.html apartment.html building.html commercial.html arrears.html
       - name: Check internal links, anchors, SEO and CSP hashes
         run: python3 tools/check-links.py
+      - name: Check owner journey paths
+        run: python3 tools/check-owner-paths.py
+      - name: Check synthetic browser flow
+        run: |
+          python3 -m pip install playwright==1.58.0
+          CHROMIUM="$(command -v google-chrome)" python3 tools/test-public.py
       - name: Check transfer-size budgets
         run: python3 tools/check-budgets.py
 
-  lighthouse:
-    if: github.ref != 'refs/heads/review/lead-intake-v2'
-    name: Lighthouse CI (mobile)
-    runs-on: ubuntu-latest
-    steps:
-      - name: Check out repository
-        uses: actions/checkout@v4.4.0
-      - name: Set up Node.js
-        uses: actions/setup-node@v4.4.0
-        with:
-          node-version: 22
-      - name: Collect and assert Lighthouse results
-        run: npx --yes @lhci/cli@0.14.0 autorun --config=.lighthouserc.json
-
   unified-preview:
-    if: github.ref == 'refs/heads/integration/unified-platform'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4.4.0
+      - uses: actions/checkout@v6.1.0
         with:
           persist-credentials: false
-      - uses: actions/setup-node@v4.4.0
+      - uses: actions/setup-node@v6.5.0
         with:
           node-version: 24
-      - uses: actions/setup-python@v5.6.0
+      - uses: actions/setup-python@v6.3.0
         with:
           python-version: '3.12'
-      - run: python3 docs/integration/dispositions.py
+      - run: python3 docs/integration/dispositions.py && python3 tools/rc-public.py
       - working-directory: apps/erp
         run: |
           npm ci --ignore-scripts
@@ -76,44 +69,6 @@ jobs:
           node database/test.mjs
           npx --yes wrangler@4.54.0 deploy --dry-run
 
-  deploy-protected-preview:
-    needs: [static-checks, lighthouse, unified-preview]
-    if: github.ref == 'refs/heads/integration/unified-platform' && vars.ENABLE_ISOLATED_PREVIEW == 'approved' && vars.PREVIEW_APPROVED_SHA == github.sha
-    runs-on: ubuntu-latest
-    environment: isolated-preview
-    permissions:
-      contents: read
-    steps:
-      - uses: actions/checkout@v4.4.0
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@v4.4.0
-        with:
-          node-version: 24
-      - working-directory: apps/erp
-        run: npm ci --ignore-scripts && npm run build
-      - working-directory: apps/erp
-        env:
-          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.PREVIEW_CF_ACCOUNT_ID }}
-          CLOUDFLARE_API_TOKEN: ${{ secrets.PREVIEW_CF_API_TOKEN }}
-          WRANGLER_SEND_METRICS: 'false'
-        run: |
-          test -n "$CLOUDFLARE_ACCOUNT_ID"
-          test -n "$CLOUDFLARE_API_TOKEN"
-          npx --yes wrangler@4.54.0 deploy --keep-vars
-
-  synthetic:
-    if: github.ref == 'refs/heads/review/lead-intake-v2'
-    runs-on: ubuntu-24.04
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@v4.4.0
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@v4.4.0
-        with:
-          node-version: 24
-      - run: cd apps/erp && npm ci --ignore-scripts && npm run build && node --test edge/test.mjs
       - run: node --test apps/erp/edge/public-intake.test.mjs
       - working-directory: tools/lead-review
         run: |

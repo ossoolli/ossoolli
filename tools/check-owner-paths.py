@@ -24,7 +24,7 @@ class Page(HTMLParser):
         attrs = dict(attrs)
         if tag == "link" and attrs.get("rel") == "canonical":
             self.canonical.append(attrs["href"])
-        if tag == "a":
+        if tag == "a" and "href" in attrs:
             self.links.append(attrs["href"])
             if attrs.get("target") == "_blank":
                 require({"noopener", "noreferrer"} <= set(attrs.get("rel", "").split()), attrs["href"])

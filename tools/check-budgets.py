@@ -14,41 +14,59 @@ MAX_IMAGE_KIB = 120
 MAX_FONTS_KIB = 150
 
 
-class Images(HTMLParser):
+class PageAssets(HTMLParser):
     def __init__(self) -> None:
         super().__init__()
-        self.sources: list[str] = []
+        self.images: list[str] = []
+        self.scripts: list[str] = []
 
     def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        attrs_dict = dict(attrs)
         if tag == "img":
-            src = dict(attrs).get("src")
+            src = attrs_dict.get("src")
             if src:
-                self.sources.append(src)
+                self.images.append(src)
+        elif tag == "script":
+            src = attrs_dict.get("src")
+            if src:
+                self.scripts.append(src)
+
+
+def resolve_local(page: Path, src: str) -> Path | None:
+    if src.startswith(("data:", "http:", "https:", "//")):
+        return None
+    clean = src.split("?", 1)[0].split("#", 1)[0]
+    return (ROOT / clean.lstrip("/")).resolve() if clean.startswith("/") else (page.parent / clean).resolve()
 
 
 def main() -> int:
     errors: list[str] = []
     css = (ROOT / "style.css").read_bytes()
-    scripts = [(ROOT / name).read_bytes() for name in ("site-config.js", "script.js")]
-    estimator = (ROOT / "estimate.js").read_bytes()
     images: set[Path] = set()
     for name in PAGES:
         page = ROOT / name
         page_bytes = page.read_bytes()
-        assets = [page_bytes, css, *scripts]
-        if name == "index.html":
-            assets.append(estimator)
+        parser = PageAssets()
+        parser.feed(page_bytes.decode("utf-8"))
+        assets = [page_bytes, css]
+        seen_scripts: set[Path] = set()
+        for src in parser.scripts:
+            script_path = resolve_local(page, src)
+            if script_path is None or script_path in seen_scripts:
+                continue
+            seen_scripts.add(script_path)
+            if not script_path.is_file():
+                errors.append(f"{name}: referenced script is missing: {src}")
+            else:
+                assets.append(script_path.read_bytes())
         transferred = sum(len(gzip.compress(data, mtime=0)) for data in assets)
         print(f"{name}: gzip HTML+CSS+JS {transferred / 1024:.1f} KiB")
         if transferred > MAX_PAGE_KIB * 1024:
             errors.append(f"{name}: compressed HTML+CSS+JS exceeds {MAX_PAGE_KIB} KiB")
-        parser = Images()
-        parser.feed(page_bytes.decode("utf-8"))
-        for src in parser.sources:
-            if src.startswith(("data:", "http:", "https:")):
-                continue
-            image = (page.parent / src.lstrip("/")).resolve() if not src.startswith("/") else (ROOT / src.lstrip("/")).resolve()
-            images.add(image)
+        for src in parser.images:
+            image = resolve_local(page, src)
+            if image is not None:
+                images.add(image)
     for image in sorted(images):
         if not image.is_file():
             errors.append(f"Referenced image is missing: {image.relative_to(ROOT)}")

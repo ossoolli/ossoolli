@@ -5,6 +5,8 @@ import json,hashlib,sys
 base=Path(__file__).parent
 sources=json.loads((base/'source-inventory.json').read_text())['sources']
 
+updates=json.loads((base/'rc-website.json').read_text())
+
 def classify(i,f):
     p=f['path']
     dest=[p,'apps/erp/'+p,'docs/hq/'+p][i]
@@ -17,7 +19,9 @@ def classify(i,f):
         data=Path('docs/integration/original-checks.yml.txt').read_bytes()
         assert hashlib.sha1(b'blob '+str(len(data)).encode()+b'\0'+data).hexdigest()==f['sha']
         return 'adapted','integration checks; original in docs/integration/original-checks.yml.txt'
-    if i==0: raise ValueError('Website changed')
+    if i==0:
+        if p not in updates or not Path(dest).is_file() or updates[p]!=blob: raise ValueError('Untracked website change: '+p)
+        return 'adapted',p+' (release candidate; original retained in pinned website commit)'
     if i==2:
         if p=='manifest.json': return 'adapted','docs/hq/counts.json (aggregates only)'
         if p.startswith('files/'): return 'deferred','archive retained upstream; publication clearance unverified'

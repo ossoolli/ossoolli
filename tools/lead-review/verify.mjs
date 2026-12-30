@@ -125,6 +125,13 @@ try{
   await page.locator('a').waitFor()
   assert.equal((await db.query('select * from ossoolli_public.audit')).rowCount,5)
   console.log('375/1440 browser to PostgreSQL, lost reply, fresh challenge, edit, malformed 201, withdrawal, 429 PASS')
-  await checkDesk(db,browser,jwt,base)
+  const {checkPublic}=await import('./rc-flow.mjs')
+  const reference=await checkPublic(db,browser,submitFromPage)
+  await checkDesk(db,browser,jwt,base,reference)
  }finally{await browser.close();app.close()}
+ async function submitFromPage(request){
+   return publicIntake(request,
+     {SUPABASE_URL:'https://mock.supabase.co',LEAD_JWT:jwt('lead_submit'),PUBLISHABLE_KEY:'mock',ALLOWED_ORIGINS:origin,TURNSTILE_SECRET:'mock',LEAD_LIMIT:{limit:()=>({success:true})}},
+     (url,init)=>url.includes('turnstile')?Response.json({success:true,hostname:'review.invalid',action:'lead'}):fetch(base+new URL(url).pathname.slice(8),init))
+ }
 }finally{server.kill();await db.end()}

@@ -5,13 +5,11 @@ def git(base,*args):
     return subprocess.check_output(['git','-C',base,*args]).decode()
 website,erp,hq=json.loads(Path('docs/integration/source-inventory.json').read_text())['sources']
 for src,base in zip([website,erp,hq],['.',sys.argv[1],sys.argv[2]]):
-    rev='HEAD' if base=='.' else src['commit']
+    rev=src['commit']
     tree={line.split('\t')[1]:line.split()[2] for line in git(base,'ls-tree','-r',rev).splitlines()}
     assert base=='.' or len(tree)==len(src['files'])
     for f in src['files']:
         path=f['path']
-        if base=='.' and path=='.github/workflows/checks.yml' and tree[path]!=f['sha']:
-            path='docs/integration/original-checks.yml.txt'
         assert tree[path]==f['sha'],path
         if f['disposition'].startswith('imported'):
             assert git('.','hash-object','docs/hq/'+f['path']).strip()==f['sha']

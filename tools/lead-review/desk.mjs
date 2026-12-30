@@ -11,14 +11,14 @@ export async function prepare(db){
   create schema ossoolli_preview;`)
   await db.query(read('../../apps/erp/database/014_sessions.sql','utf8').split('create policy active_account')[0]+'commit;')
   await db.query(read('../../apps/erp/database/017_intake_desk.sql','utf8'))
-  await db.query('begin;'+read('../../apps/erp/database/desk-rollback.sql','utf8'))
+  await db.query('begin;'+read('./desk-rollback.sql','utf8'))
 }
-export async function checkDesk(db,browser,jwt,base){
+export async function checkDesk(db,browser,jwt,base,reference){
   const sub=crypto.randomUUID(),session_id=crypto.randomUUID()
   await db.query('insert into auth.users values($1)',[sub])
   await db.query('insert into auth.sessions(id,user_id) values($1,$2)',[session_id,sub])
   await db.query('insert into ossoolli_public.desk_members values($1,true)',[sub])
-  await db.query("insert into ossoolli_public.desk_assignments select reference,$1,now()+interval '1 hour',null from ossoolli_public.requests limit 1",[sub])
+  await db.query("insert into ossoolli_public.desk_assignments select reference,$1,now()+interval '1 hour',null from ossoolli_public.requests where reference=$2",[sub,reference])
   const origin='https://desk.invalid'
   const env={REVIEW_DESK:'synthetic-only',SUPABASE_URL:'https://mock.supabase.co',SUPABASE_PUBLISHABLE_KEY:'sb_publishable_synthetic',PREVIEW_ORIGIN:origin,
     ASSETS:{fetch(req){
@@ -58,10 +58,11 @@ export async function checkDesk(db,browser,jwt,base){
   await page.goto(origin+'/desk')
   const button=page.locator('#queue button')
   await button.waitFor()
+  assert.ok((await button.innerText()).includes(reference.slice(-8)))
   assert.equal(await page.locator('#contact').innerText(),'')
   await button.click()
   await page.getByText('+962700000000',{exact:true}).waitFor()
-  assert.equal((await db.query('select actor from ossoolli_public.desk_events')).rowCount,1)
+  assert.equal((await db.query('select actor from ossoolli_public.desk_events where reference=$1 and actor=$2',[reference,sub])).rowCount,1)
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))
   await page.click('#close')
   assert.equal(await page.locator('#contact').innerText(),'')
