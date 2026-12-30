@@ -1,0 +1,17 @@
+@font-face{font-family:Cairo;src:url('../../../assets/fonts/cairo-arabic-700.woff2')}
+@font-face{font-family:Tajawal;src:url('../../../assets/fonts/tajawal-arabic-400.woff2')}
+*{box-sizing:border-box}
+body{margin:auto;max-width:1080px;padding:4vw;background:#f2f6f5;color:#123549;font:18px/1.7 Tajawal,sans-serif}
+header,nav{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:20px}
+header{justify-content:space-between}
+section,article{background:white;padding:clamp(16px,4vw,42px);border-radius:20px;border:1px solid #adcac5;margin-bottom:16px}
+h1,h2,button,summary{font-family:Cairo,sans-serif;line-height:1.6}
+h1{font-size:clamp(24px,4vw,36px)}
+a{color:#076759}
+nav a,button,select,input{padding:8px 14px;border-radius:12px;border:1px solid #84aba2;font-size:16px;max-width:100%}
+nav a{text-decoration:none}
+button,nav a[aria-current]{background:#075e57;color:white;cursor:pointer}
+summary{cursor:pointer}
+td,th{padding:6px;border-bottom:1px solid #aecac7}
+svg{width:22px;vertical-align:middle}
+@media(prefers-color-scheme:dark){body{background:#091c29;color:#edfffe}article,section{background:#123246}a{color:#8de5cf}img{background:white;border-radius:10px}}
