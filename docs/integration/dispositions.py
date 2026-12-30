@@ -23,6 +23,7 @@ def classify(i,f):
     if p.startswith('public/'): return 'excluded','unused template media or branding; provenance not cleared'
     if p.startswith('src/engines/'): return 'integrated',dest+' (types or leasing rules only; no seed or remote writes)'
     if p=='supabase/schema.sql':return 'integrated','apps/erp/schema-reference.sql.txt (lines 1-255 only)'
+    if p in ('src/pages/Portal/Approvals.tsx','src/pages/Portal/DMS.tsx'):return 'integrated','apps/erp/src/Portal.tsx (interfaces and synthetic workflow)' 
     if p=='src/pages/Portal/Ledger.tsx':return 'integrated','apps/erp/src/Ledger.tsx (interfaces and synthetic journal)'
     if p in ('src/contexts/AuthContext.tsx','src/pages/Authentication/Login.tsx'):return 'adapted','apps/erp/preview.py (local authentication only)'
     if p in ('package.json','package-lock.json','index.html','src/main.tsx','.gitignore'): return 'adapted',dest+' (isolated build)'

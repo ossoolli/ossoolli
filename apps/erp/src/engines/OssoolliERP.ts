@@ -1,4 +1,4 @@
-import type {SimUnit,SimContract,SimLegalCase} from './DomainSimulator'
+import type {LegalStage,SimUnit,SimContract,SimLegalCase} from './DomainSimulator'
 export interface ValidationResult {
     isValid: boolean;
     severity: 'BLOCK' | 'WARNING' | 'INFO' | 'NONE';
@@ -27,3 +27,16 @@ export class ValidationEngine {
         return { isValid: true, severity: 'NONE', code: 'READY', message: `✅ الوحدة ${unit.unit_number} جاهزة للتأجير.` };
     }
 }
+const STAGE_LABELS: Record<LegalStage, string> = {
+    reminder: 'تذكير',
+    warning: 'تحذير',
+    legal_notice: 'إنذار عدلي',
+    grace_period: 'مهلة قانونية',
+    case_filed: 'رفع الدعوى',
+    court: 'المحكمة',
+    judgment: 'حكم',
+    execution: 'تنفيذ',
+    settlement: 'تسوية',
+    closed: 'مغلقة',
+};
+export { STAGE_LABELS };

@@ -1,3 +1,4 @@
+import {CaseReview,Approvals,Documents,Decision} from './Portal'
 import {createRoot} from 'react-dom/client'
 import {useState,useEffect} from 'react'
 import {Welcome} from '../../website/Welcome'
@@ -11,13 +12,13 @@ const routes:Record<string,string>={
  '/':'الرئيسية','/dashboard':'الإدارة','/owners':'المالك','/properties':'العقار',
  '/operations/smart-lease':'العقد','/tenants':'المستأجر','/finance/invoices':'المالية',
  '/collections':'التحصيل','/legal/ops':'القانون','/insurance':'التأمين',
- '/portal/ledger':'المحاسبة','/tech':'التقنية','/security':'الأمن',
+ '/portal/ledger':'المحاسبة','/portal/dms':'المستندات','/portal/approvals':'الموافقات','/tech':'التقنية','/security':'الأمن',
  '/audit/reports':'التقارير','/hq':'المقر','/policies':'مركز السياسات'
 }
 const roles:Record<string,string[]>={
  'الإدارة':Object.keys(routes),
- 'المالك':['/','/owners','/properties','/operations/smart-lease','/portal/ledger'],
- 'المستأجر':['/','/tenants','/operations/smart-lease'],
+ 'المالك':['/portal/approvals','/portal/dms','/','/owners','/properties','/operations/smart-lease','/portal/ledger'],
+ 'المستأجر':['/portal/dms','/','/tenants','/operations/smart-lease'],
  'المالية':['/','/finance/invoices','/collections','/portal/ledger'],
  'القانون':['/','/legal/ops','/insurance','/policies']
 }
@@ -50,6 +51,7 @@ function Workspace({role,record}:{role:string,record:RecordView}){
  const owner:Pick<Owner,'id'|'full_name'>={id:record.unit,full_name:'مالك تجريبي'}
  const lease:Pick<Contract,'id'|'tenant_id'|'unit_id'|'rent_amount'>={id:record.id,tenant_id:'TEST-T-'+record.unit,unit_id:record.unit,rent_amount:record.rent}
  const [stage,set]=useState(0)
+ const [decision,decide]=useState<Decision>('pending')
  const [ready,allow]=useState(true)
  const [path,go]=useState(location.hash.slice(1)||'/')
  useEffect(()=>{
@@ -78,6 +80,9 @@ function Workspace({role,record}:{role:string,record:RecordView}){
  <main>{!allowed.includes(path)?<section>المسار غير متاح لهذا الدور</section>:path==='/'?<Welcome start={role}/>:
  <section><h1>{routes[path]}</h1><p>{info[path]}</p>
  {path==='/policies'&&<Policies/>}
+ {path==='/portal/approvals'&&<Approvals id={record.id} value={decision} decide={decide}/>}
+ {path==='/portal/dms'&&<Documents id={record.id}/>}
+ {path==='/legal/ops'&&<CaseReview/>}
  {path==='/hq'&&<HQ/>}
  <Detail allow={allow} key={path} record={record} path={path} stage={stage}/>
  {['/audit/reports','/dashboard'].includes(path)&&<><h2>سجل المحاكاة · {stage} من 5</h2>

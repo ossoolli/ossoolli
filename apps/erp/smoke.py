@@ -51,6 +51,9 @@ with sync_playwright() as pw:
         assert page.evaluate('document.documentElement.scrollWidth<=innerWidth')
         page.locator('input').fill('الخصوصية')
         assert 0<page.locator('li').count()<48
+        page.goto(url+'#/portal/approvals')
+        page.get_by_text('إعادة للتعديل').click()
+        page.get_by_text('أُعيدت للتعديل').wait_for()
         page.goto(url+'#/properties')
         page.locator('article select').select_option('occupied')
         page.get_by_text('لا يمكن إنشاء عقد مزدوج',exact=False).wait_for()
