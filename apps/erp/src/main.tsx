@@ -1,10 +1,10 @@
 import {createRoot} from 'react-dom/client'
 import {useState,useEffect} from 'react'
 import {Welcome} from '../../website/Welcome'
-import {Ledger} from './Ledger'
+import {Policies,HQ,Detail,get,Session,RecordView} from './Workspace'
 import type {Contract,Owner} from './types/ossoolli'
 import IconHome from './components/Icon/IconHome'
-import titles from './policies.json'
+
 import './theme.css'
 
 const routes:Record<string,string>={
@@ -21,9 +21,6 @@ const roles:Record<string,string[]>={
  'المالية':['/','/finance/invoices','/collections','/portal/ledger'],
  'القانون':['/','/legal/ops','/insurance','/policies']
 }
-const owner:Pick<Owner,'id'|'full_name'>={id:'TEST-O',full_name:'مالك تجريبي أ'}
-const lease:Pick<Contract,'id'|'tenant_id'|'unit_id'|'rent_amount'>={
- id:'TEST-C',tenant_id:'TEST-T',unit_id:'TEST-U',rent_amount:300}
 const steps=[
  ['/owners','تسجيل طلب إدارة تجريبي'],
  ['/operations/smart-lease','إعداد مسودة عقد'],
@@ -31,14 +28,29 @@ const steps=[
  ['/legal/ops','تسجيل طلب مراجعة دعوى إخلاء ومطالبة'],
  ['/insurance','تسجيل انتظار فحص وثيقة التأمين']
 ]
-function Policies(){
- const [query,set]=useState('')
- return <><label>ابحث في 48 مسودة <input type="search" value={query} onChange={e=>set(e.target.value)}/></label>
- <ol>{titles.map((title,i)=>title.includes(query)&&<li key={i} value={i+1}>{title} · غير نافذة</li>)}</ol></>
-}
 function App(){
- const [role,change]=useState('الإدارة')
+ const [session,login]=useState<Session>()
+ const [selected,select]=useState('')
+ const [record,load]=useState<RecordView>()
+ const [error,fail]=useState(false)
+ useEffect(()=>{get<Session>('me').then(s=>{login(s);select(s.keys[0])}).catch(()=>fail(true))},[])
+ useEffect(()=>{
+   if(!selected)return
+   let active=true
+   get<RecordView>('records/'+selected).then(r=>{if(active)load(r)}).catch(()=>{if(active)fail(true)})
+   return ()=>{active=false}
+ },[selected])
+ if(error)return <p>تعذر فتح الحساب المحلي. شغّل خادم المعاينة المحمي.</p>
+ if(!session||!record)return <p>تحميل الحساب…</p>
+ return <>{session.keys.length>1&&<label>ملف الاختبار <select value={selected} onChange={e=>{load(undefined);select(e.target.value)}}>
+ {session.keys.map(k=><option key={k}>{k}</option>)}</select></label>}
+ <Workspace key={selected} role={session.role} record={record}/></>
+}
+function Workspace({role,record}:{role:string,record:RecordView}){
+ const owner:Pick<Owner,'id'|'full_name'>={id:record.unit,full_name:'مالك تجريبي'}
+ const lease:Pick<Contract,'id'|'tenant_id'|'unit_id'|'rent_amount'>={id:record.id,tenant_id:'TEST-T-'+record.unit,unit_id:record.unit,rent_amount:record.rent}
  const [stage,set]=useState(0)
+ const [ready,allow]=useState(true)
  const [path,go]=useState(location.hash.slice(1)||'/')
  useEffect(()=>{
    const sync=()=>go(location.hash.slice(1)||'/')
@@ -57,24 +69,23 @@ function App(){
  '/legal/ops':'الحماية القانونية والعقود والخصوصية ومدد الاحتفاظ تتطلب مراجعة المحامية. لا رفع فعلي.',
  '/insurance':'بحث التعويض عند الموافقة على رفع دعوى إخلاء ومطالبة مشروط بالوثيقة الموقعة غير المفحوصة. لا نفاذ ولا ضمان لموعد.',
  '/tech':'تشغيل محلي دون اتصال بخدمات خارجية.',
- '/security':'الأدوار محاكاة للعرض فقط. يلزم التحقق من الهوية وعزل الصفوف قبل الربط.',
+ '/security':'يتحقق الخادم من حساب الاختبار ونطاقه محلياً. يلزم التحقق من الهوية وعزل الصفوف قبل الربط.',
  '/hq':'سجل المراجعة · كل السياسات مسودات غير نافذة. الحزم الأصلية محفوظة في المقر.'
  }
  return <><header><strong><IconHome/> أصولي · بيانات صناعية فقط</strong>
- <label>محاكاة الدور <select value={role} onChange={e=>{change(e.target.value);location.hash='/'}}>
- {Object.keys(roles).map(r=><option key={r}>{r}</option>)}</select></label></header>
+ <span>حساب الاختبار · {role}</span></header>
  <nav>{allowed.map(p=><a key={p} aria-current={p===path?'page':undefined} href={'#'+p}>{routes[p]}</a>)}</nav>
  <main>{!allowed.includes(path)?<section>المسار غير متاح لهذا الدور</section>:path==='/'?<Welcome start={role}/>:
  <section><h1>{routes[path]}</h1><p>{info[path]}</p>
  {path==='/policies'&&<Policies/>}
- {path==='/hq'&&<a href="#/policies">فهرس السياسات الـ48</a>}
- {path==='/portal/ledger'&&<Ledger amount={lease.rent_amount}/>}
+ {path==='/hq'&&<HQ/>}
+ <Detail allow={allow} key={path} record={record} path={path} stage={stage}/>
  {['/audit/reports','/dashboard'].includes(path)&&<><h2>سجل المحاكاة · {stage} من 5</h2>
  <ol>{steps.slice(0,stage).map(([p,s])=><li key={p}>{s}</li>)}</ol>
  <button onClick={()=>set(0)}>تصفير التجربة</button></>}
  {role==='الإدارة'&&([...steps.map(s=>s[0]),'/dashboard'].includes(path))&&
  <article aria-live="polite">{!next?'انتهت المحاكاة دون أي إجراء فعلي':next[0]===path?
- <button onClick={()=>set(stage+1)}>{next[1]}</button>:<a href={'#'+next[0]}>التالي · {routes[next[0]]}</a>}</article>}
+ <button disabled={stage===1&&!ready} onClick={()=>set(stage+1)}>{next[1]}</button>:<a href={'#'+next[0]}>التالي · {routes[next[0]]}</a>}</article>}
  </section>}</main></>
 }
 createRoot(document.getElementById('root')!).render(<App/>)

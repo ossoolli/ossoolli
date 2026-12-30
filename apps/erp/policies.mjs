@@ -1,4 +1,4 @@
-import {readFileSync,writeFileSync} from 'node:fs'
+import {readFileSync} from 'node:fs'
 const titles=[]
 for(let i=1;i<=6;i++){
  const file=readFileSync('../../docs/hq/pages/legal/policies-0'+i+'.md','utf8')
@@ -8,4 +8,3 @@ for(let i=1;i<=6;i++){
  }
 }
 if(titles.length!==48) throw Error('Missing policies')
-writeFileSync('src/policies.json',JSON.stringify(titles))
