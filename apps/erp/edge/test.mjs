@@ -49,7 +49,7 @@ test('logout removes the session cookie only on same-origin POST',async()=>{
  assert.equal(result.status,204)
  assert.match(result.headers.get('set-cookie'),/^__Host-preview=;.*Max-Age=0$/)
 })
-test('home and login are public, portal and draft reads require sign-in',async()=>{
+test('after Access, the landing page precedes Supabase sign-in and protected drafts',async()=>{
  const paths=[]
  const config={...env,ASSETS:{fetch:req=>{paths.push(new URL(req.url).pathname);return new Response('safe')}}}
  for(const p of ['/','/login','/portal','/api/me','/api/hq','/api/policies','/index.html']){
@@ -58,4 +58,31 @@ test('home and login are public, portal and draft reads require sign-in',async()
    else assert.equal(r.status,['/','/login'].includes(p)?200:401)
  }
  assert.deepEqual(paths,['/home.html','/login.html'])
+})
+
+import worker from './worker.mjs'
+import {accessStatus} from './access.mjs'
+import {generateKeyPair, SignJWT} from 'jose'
+const protectedEnv={...env,ACCESS_ISSUER:'https://example.cloudflareaccess.com',ACCESS_AUD:'test-app'}
+test('the deployed handler protects all pages, credentials and APIs before any fetch',async()=>{
+ for(const p of ['/','/login','/portal','/assets/test.js','/api/me','/api/hq','/api/policies','/session','/logout']){
+   const req=new Request(origin+p,{method:['/session','/logout'].includes(p)?'POST':'GET'})
+   assert.equal((await worker.fetch(req,env)).status,503)
+   assert.equal((await worker.fetch(req,protectedEnv)).status,403)
+ }
+})
+test('Access binds a signed user identity to the right issuer, audience and lifetime',async()=>{
+ const {privateKey,publicKey}=await generateKeyPair('RS256')
+ const other=await generateKeyPair('RS256')
+ const check=async(overrides={},key=publicKey)=>{
+   const assertion=await new SignJWT({type:'app',email:'test@example.invalid',sub:'synthetic',
+     iss:protectedEnv.ACCESS_ISSUER,aud:[protectedEnv.ACCESS_AUD],exp:Math.floor(Date.now()/1000)+120,...overrides})
+     .setProtectedHeader({alg:'RS256'}).sign(privateKey)
+   return accessStatus(new Request(origin,{headers:{'Cf-Access-Jwt-Assertion':assertion}}),protectedEnv,()=>key)
+ }
+ assert.equal(await check(),200)
+ for(const claims of [{iss:'https://invalid.example'},{aud:['other-app']},{exp:1},{email:''},{type:'org'}]){
+   assert.equal(await check(claims),403)
+ }
+ assert.equal(await check({},other.publicKey),403)
 })

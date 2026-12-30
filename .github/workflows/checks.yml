@@ -76,7 +76,7 @@ jobs:
 
   deploy-protected-preview:
     needs: [static-checks, lighthouse, unified-preview]
-    if: github.ref == 'refs/heads/integration/unified-platform' && vars.ENABLE_ISOLATED_PREVIEW == 'approved'
+    if: github.ref == 'refs/heads/integration/unified-platform' && vars.ENABLE_ISOLATED_PREVIEW == 'approved' && vars.PREVIEW_APPROVED_SHA == github.sha
     runs-on: ubuntu-latest
     environment: isolated-preview
     permissions:

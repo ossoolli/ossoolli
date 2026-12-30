@@ -1,3 +1,4 @@
+import {accessStatus} from './access.mjs'
 import counts from '../../../docs/hq/counts.json' with {type:'json'}
 
 const roles={admin:'الإدارة',finance:'المالية',legal:'القانون',owner:'المالك',tenant:'المستأجر'}
@@ -79,5 +80,9 @@ export async function handle(request,env,send=fetch){
  return serve(path==='/portal'?'/index.html':path)
 }
 export default {async fetch(request,env){
- try{return await handle(request,env)}catch{return json(null,503)}
+ try{
+   const status=await accessStatus(request,env)
+   if(status!==200)return json(null,status)
+   return await handle(request,env)
+ }catch{return json(null,503)}
 }}
