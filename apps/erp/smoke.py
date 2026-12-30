@@ -8,7 +8,10 @@ Thread(target=server.serve_forever,daemon=True).start()
 url=f'http://127.0.0.1:{server.server_port}/'
 with sync_playwright() as pw:
     api=pw.request.new_context()
-    assert api.get(url).status==401
+    assert api.get(url).status==200
+    assert api.get(url+'login').status==200
+    for private in ['portal','api/me','api/policies','api/hq','api/records/A','index.html','docs/hq/counts.json']:
+        assert api.get(url+private).status==401
     def request(user,path):
         auth=base64.b64encode((user+':'+passwords[user]).encode()).decode()
         return api.get(url+path,headers={'Authorization':'Basic '+auth})
@@ -27,10 +30,20 @@ with sync_playwright() as pw:
         page.set_default_timeout(3000)
         errors=[]
         page.on('pageerror',lambda err:errors.append(str(err)))
-        page.on('request',lambda req:errors.append(req.url) if not req.url.startswith(url) else None)
+        page.on('request',lambda req:errors.append(req.url) if not req.url.startswith(url) or req.method!='GET' else None)
         page.goto(url)
         assert page.locator('html').get_attribute('dir')=='rtl'
-        page.locator('main a').first.click()
+        assert page.locator('form,input,script').count()==0
+        assert page.evaluate('document.documentElement.scrollWidth<=innerWidth')
+        for link in page.locator('a').all():
+            href=link.get_attribute('href')
+            assert href=='/login' or (href.startswith('#') and page.locator(href).count()==1)
+        page.get_by_text('جرّب طلب عرض الإدارة',exact=True).first.click()
+        page.locator('#offer summary').first.click()
+        page.get_by_text('لم يُرسل أي طلب',exact=False).first.wait_for()
+        page.locator('#offer a').first.click()
+        page.get_by_text('فتح بوابتي').click()
+        page.locator('.shortcuts a').first.click()
         for i in range(5):
             if i==1:
                 page.locator('article select').select_option('maintenance')
@@ -51,15 +64,15 @@ with sync_playwright() as pw:
         assert page.evaluate('document.documentElement.scrollWidth<=innerWidth')
         page.locator('input').fill('الخصوصية')
         assert 0<page.locator('li').count()<48
-        page.goto(url+'#/portal/approvals')
+        page.goto(url+'portal#/portal/approvals')
         page.get_by_text('إعادة للتعديل').click()
         page.get_by_text('أُعيدت للتعديل').wait_for()
-        page.goto(url+'#/properties')
+        page.goto(url+'portal#/properties')
         page.locator('article select').select_option('occupied')
         page.get_by_text('لا يمكن إنشاء عقد مزدوج',exact=False).wait_for()
         page.locator('header').wait_for()
         page=browser.new_page(http_credentials=dict(username='tenant-a',password=passwords['tenant-a']))
-        page.goto(url+'#/dashboard')
+        page.goto(url+'portal#/dashboard')
         page.get_by_text('المسار غير متاح',exact=False).wait_for()
         assert 'TEST-O' not in page.locator('body').inner_text()
         assert not errors,errors
@@ -67,12 +80,12 @@ with sync_playwright() as pw:
     for user,(role,key) in accounts.items():
         page=browser.new_page(http_credentials=dict(username=user,password=passwords[user]),viewport={'width':360,'height':820})
         page.set_default_timeout(5000)
-        page.goto(url+'#/starter')
+        page.goto(url+'portal#/starter')
         page.get_by_text('بوابة '+role,exact=True).wait_for()
         assert page.evaluate('document.documentElement.scrollWidth<=innerWidth')
         page.locator('.shortcuts a').first.click()
         page.locator('main h1').wait_for()
-        page.goto(url+'#/auth/register')
+        page.goto(url+'portal#/auth/register')
         if user=='admin':
             page.locator('article select').select_option(label='المستأجر')
             page.get_by_text('معاينة دعوة').click()
@@ -80,9 +93,9 @@ with sync_playwright() as pw:
             assert page.locator('input,form').count()==0
             page.get_by_text('إلغاء المسودة').click()
             assert page.locator('aside').count()==0
-            page.goto(url+'#/hq')
+            page.goto(url+'portal#/hq')
             page.get_by_text('أرشيف المقر العام',exact=False).wait_for()
-            page.goto(url+'#/owners')
+            page.goto(url+'portal#/owners')
             page.locator('article button').click()
             page.locator('body > div > label select').select_option('B')
             page.get_by_text('TEST-U-B',exact=False).first.wait_for()
@@ -90,7 +103,7 @@ with sync_playwright() as pw:
             page.locator('article button').wait_for()
         else:
             page.get_by_text('المسار غير متاح',exact=False).wait_for()
-        page.goto(url+'#/users/profile')
+        page.goto(url+'portal#/users/profile')
         page.locator('details summary').click()
         assert ('الدعوات' in page.locator('details').inner_text())==(user=='admin')
         if key: assert 'TEST-U-'+key in page.locator('main').inner_text()

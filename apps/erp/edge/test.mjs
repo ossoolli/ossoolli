@@ -49,3 +49,13 @@ test('logout removes the session cookie only on same-origin POST',async()=>{
  assert.equal(result.status,204)
  assert.match(result.headers.get('set-cookie'),/^__Host-preview=;.*Max-Age=0$/)
 })
+test('home and login are public, portal and draft reads require sign-in',async()=>{
+ const paths=[]
+ const config={...env,ASSETS:{fetch:req=>{paths.push(new URL(req.url).pathname);return new Response('safe')}}}
+ for(const p of ['/','/login','/portal','/api/me','/api/hq','/api/policies','/index.html']){
+   const r=await handle(new Request(origin+p),config)
+   if(p==='/portal')assert.match(await r.text(),/action="\/session"/)
+   else assert.equal(r.status,['/','/login'].includes(p)?200:401)
+ }
+ assert.deepEqual(paths,['/home.html','/login.html'])
+})

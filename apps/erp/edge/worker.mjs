@@ -9,7 +9,7 @@ const secure={
  'Content-Security-Policy':"default-src 'self'; object-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'"
 }
 function json(value,status=200){return Response.json(value,{status,headers:secure})}
-const login='<!doctype html><html lang="ar" dir="rtl"><meta charset="utf-8"><title>أصولي</title><h1>أصولي · حساب الاختبار</h1><form method="post" action="/session"><label>البريد <input name="email" type="email" required></label><label>كلمة المرور <input type="password" name="password" required></label><button>دخول</button></form></html>'
+const login='<!doctype html><html lang="ar" dir="rtl"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/site.css"><title>أصولي</title><a href="/">العودة إلى الموقع</a><h1>أصولي · حساب الاختبار</h1><form method="post" action="/session"><label>البريد <input name="email" type="email" required></label><label>كلمة المرور <input type="password" name="password" required></label><button>دخول</button></form></html>'
 export async function handle(request,env,send=fetch){
  const {origin,pathname:path}=new URL(request.url)
  if(!env.SUPABASE_PUBLISHABLE_KEY?.startsWith('sb_publishable_')||
@@ -19,7 +19,7 @@ export async function handle(request,env,send=fetch){
  const remote=(route,init={})=>send(env.SUPABASE_URL+route,{...init,redirect:'error',headers:{
     apikey:env.SUPABASE_PUBLISHABLE_KEY,'Content-Type':'application/json',
     ...(auth&&route!='/auth/v1/token?grant_type=password'?{Authorization:'Bearer '+auth}:{})}})
- const redirect=(session,age)=>new Response(null,{status:303,headers:{...secure,Location:'/',
+ const redirect=(session,age)=>new Response(null,{status:303,headers:{...secure,Location:'/portal',
    'Set-Cookie':'__Host-preview='+session+'; Secure; HttpOnly; SameSite=Strict; Path=/; Max-Age='+age}})
  if(request.method==='POST'){
     if(request.headers.get('Origin')!==origin)return json(null,403)
@@ -38,7 +38,15 @@ export async function handle(request,env,send=fetch){
     return redirect(result.access_token,Math.min(900,result.expires_in||900))
  }
  if(request.method!=='GET')return json(null,405)
- const denied=()=>path==='/'?new Response(login,{headers:{...secure,'Content-Type':'text/html; charset=utf-8'}}):json(null,401)
+ const pages=new Map([['/','/home.html'],['/login','/login.html'],...['/brand.png','/site.css','/cairo.woff2','/tajawal.woff2'].map(p=>[p,p])])
+ async function serve(file){
+    const asset=await env.ASSETS.fetch(new Request(new URL(file,origin)))
+    const result=new Response(asset.body,asset)
+    for(const [key,value] of Object.entries(secure))result.headers.set(key,value)
+    return result
+ }
+ if(pages.has(path))return serve(pages.get(path))
+ const denied=()=>path==='/portal'?new Response(login,{headers:{...secure,'Content-Type':'text/html; charset=utf-8'}}):json(null,401)
  if(!auth)return denied()
  const user=await remote('/auth/v1/user')
  if(!user.ok)return denied()
@@ -67,11 +75,8 @@ export async function handle(request,env,send=fetch){
     if(!Array.isArray(drafts)||drafts.length!==48||!drafts.every(d=>typeof d.title==='string'&&typeof d.body==='string'))return json(null,503)
     return json(drafts.map(({title,body})=>({title,body})))
  }
- if(path!=='/'&&!/^\/assets\/[\w.-]+$/.test(path))return json(null,404)
- const asset=await env.ASSETS.fetch(request)
- const response=new Response(asset.body,asset)
- for(const [key,value] of Object.entries(secure))response.headers.set(key,value)
- return response
+ if(path!=='/portal'&&!/^\/assets\/[\w.-]+$/.test(path))return json(null,404)
+ return serve(path==='/portal'?'/index.html':path)
 }
 export default {async fetch(request,env){
  try{return await handle(request,env)}catch{return json(null,503)}

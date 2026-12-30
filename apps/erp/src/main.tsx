@@ -76,7 +76,7 @@ function Workspace({role,record}:{role:string,record:RecordView}){
  '/hq':'سجل المراجعة · كل السياسات مسودات غير نافذة. الحزم الأصلية محفوظة في المقر.'
  }
  return <><header><strong><IconHome/> أصولي · بيانات صناعية فقط</strong>
- <span>حساب الاختبار · {role}</span></header>
+ <a href="/">الموقع العام</a><span>حساب الاختبار · {role}</span></header>
  <nav>{allowed.map(p=><a key={p} aria-current={p===path?'page':undefined} href={'#'+p}>{routes[p]}</a>)}</nav>
  <main>{!allowed.includes(path)?<section>المسار غير متاح لهذا الدور</section>:path==='/'?<Welcome start={role}/>:
  <section><h1>{routes[path]}</h1><p>{info[path]}</p>

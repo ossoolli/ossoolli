@@ -54,6 +54,12 @@ def server(passwords,port=0):
         def do_GET(self):
             if self.headers.get('Host')!='127.0.0.1:'+str(self.server.server_port): return self.respond(403)
             if self.headers.get('Sec-Fetch-Site')=='cross-site': return self.respond(403)
+            public={'/':('home.html','text/html; charset=utf-8'),'/login':('login.html','text/html; charset=utf-8'),
+                    '/site.css':('site.css','text/css'),'/brand.png':('brand.png','image/png'),
+                    '/cairo.woff2':('cairo.woff2','font/woff2'),'/tajawal.woff2':('tajawal.woff2','font/woff2')}
+            if self.command=='GET' and self.path in public:
+                filename,mime=public[self.path]
+                return self.respond(200,(root/'dist'/filename).read_bytes(),mime)
             if len(failures)==10 and time.monotonic()-failures[0]<60: return self.respond(429)
             try:
                 scheme,data=self.headers.get('Authorization','').split(' ',1)
@@ -79,7 +85,7 @@ def server(passwords,port=0):
             if self.path=='/api/hq':
                 if user!='admin': return self.respond(403)
                 return self.respond(200,manifest)
-            if self.path=='/': return self.respond(200,(root/'dist/index.html').read_bytes(),'text/html; charset=utf-8')
+            if self.path=='/portal': return self.respond(200,(root/'dist/index.html').read_bytes(),'text/html; charset=utf-8')
             match=re.fullmatch(r'/assets/[\w-]+\.(js|css|woff2|png)',self.path)
             if match:
                 file=root/'dist'/self.path[1:]
