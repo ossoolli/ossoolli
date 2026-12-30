@@ -4,13 +4,14 @@ on:
   pull_request:
     branches: [main]
   push:
-    branches: [feature/pro-redesign, integration/unified-platform]
+    branches: [feature/pro-redesign, integration/unified-platform, review/lead-intake-v2]
 
 permissions:
   contents: read
 
 jobs:
   static-checks:
+    if: github.ref != 'refs/heads/review/lead-intake-v2'
     name: HTML, links and size budgets
     runs-on: ubuntu-latest
     steps:
@@ -34,6 +35,7 @@ jobs:
         run: python3 tools/check-budgets.py
 
   lighthouse:
+    if: github.ref != 'refs/heads/review/lead-intake-v2'
     name: Lighthouse CI (mobile)
     runs-on: ubuntu-latest
     steps:
@@ -99,3 +101,24 @@ jobs:
           test -n "$CLOUDFLARE_ACCOUNT_ID"
           test -n "$CLOUDFLARE_API_TOKEN"
           npx --yes wrangler@4.54.0 deploy --keep-vars
+
+  synthetic:
+    if: github.ref == 'refs/heads/review/lead-intake-v2'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4.4.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4.4.0
+        with:
+          node-version: 24
+      - run: node --test apps/erp/edge/public-intake.test.mjs
+      - working-directory: tools/lead-review
+        run: |
+          npm install --ignore-scripts --no-save --package-lock=false pg@8.23.1 @embedded-postgres/linux-x64@17.12.0-beta.19 playwright-core@1.58.0
+          curl -fsSL https://github.com/PostgREST/postgrest/releases/download/v13.0.4/postgrest-v13.0.4-linux-static-x86-64.tar.xz -o rest.tar.xz
+          echo 'a0052c8d4726f52349e0298f98da51140ef4941855548590ee88331afa617811  rest.tar.xz' | sha256sum -c -
+          tar xf rest.tar.xz postgrest
+          export CHROMIUM="$(command -v google-chrome)"
+          bash run.sh
