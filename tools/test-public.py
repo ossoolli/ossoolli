@@ -7,7 +7,7 @@ with sync_playwright() as pw:
     browser = pw.chromium.launch(executable_path=os.getenv('CHROMIUM') or shutil.which('chromium'))
     for width in (375, 1440):
         page = browser.new_page(viewport={'width':width,'height':900})
-        for mode in ('empty','offline',400,500,201):
+        for mode in ('empty',500):
             requests = []
             def intercept(route):
                 url = route.request.url
@@ -26,16 +26,30 @@ with sync_playwright() as pw:
             page.goto('https://site.invalid/index.html')
             assert page.evaluate('document.documentElement.scrollWidth<=innerWidth')
             assert page.locator('.service-grid article').count()==6
+            consent=page.locator('#privacy-consent')
+            button=page.locator('#form-submit')
+            link=page.locator('#whatsapp-fallback')
+            assert not consent.is_checked() and button.is_disabled() and not link.is_visible()
             page.fill('#name','تجربة اصطناعية')
             page.fill('#phone','0790000000')
             page.check('#privacy-consent')
             page.click('#form-submit')
-            page.locator('#form-submit:enabled').wait_for(timeout=3000)
-            msg=page.inner_text('#form-status')
-            print(width,mode,requests,msg,flush=True)
-            assert requests == ([] if mode=='empty' else ['POST'])
-            assert ('بنجاح' in msg)==(mode==201)
-            assert page.is_visible('#whatsapp-fallback')==(mode!=201)
+            assert button.is_enabled() and link.is_visible()
+            assert 'لم يُرسل' in page.inner_text('#form-status')
+            assert link.get_attribute('href').startswith('https://wa.me/')
+            import os
+            if mode==500 and os.getenv('CAPTURE'):
+                link.evaluate("el=>el.scrollIntoView({block:'center',behavior:'instant'})")
+                page.screenshot(path=f'../Consent-{width}.png',mask=[page.locator('#phone'),page.locator('#name')])
+            page.fill('#notes','تعديل')
+            assert not link.is_visible() and not link.get_attribute('href')
+            button.click()
+            assert link.is_visible()
+            consent.uncheck()
+            assert button.is_disabled() and not link.is_visible() and not link.get_attribute('href')
+            page.locator('#contact-form').evaluate('el=>el.requestSubmit()')
+            assert not link.is_visible() and requests==[] and 'بنجاح' not in page.inner_text('#form-status')
+            print(width,mode,'consent, revoke, edit, no POST PASS')
             page.unroute('**/*',intercept)
         page.close()
     browser.close()

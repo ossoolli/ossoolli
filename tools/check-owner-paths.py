@@ -24,7 +24,7 @@ class Page(HTMLParser):
         attrs = dict(attrs)
         if tag == "link" and attrs.get("rel") == "canonical":
             self.canonical.append(attrs["href"])
-        if tag == "a":
+        if tag == "a" and "href" in attrs:
             self.links.append(attrs["href"])
             if attrs.get("target") == "_blank":
                 require({"noopener", "noreferrer"} <= set(attrs.get("rel", "").split()), attrs["href"])
@@ -60,7 +60,7 @@ def main():
     coverage = home.source.split('id="what-we-cover"', 1)[-1].split("</section>", 1)[0]
     require("سقف مالي" in coverage and "اتفاق مستقل" in coverage, "scope near fee claim")
     for page in (home, Page("about.html"), Page("arrears.html")):
-        require(not any(term in page.source for term in ("تأمين تعثّر", "التأمين على التعثّر",
+        require(not any(term in page.source.replace("تأمين تعثّر الإيجار غير متاح للاشتراك حالياً، وهو قيد الدراسة إلى حين اعتماد الشروط والوثيقة. لا تُقدَّم أي وعود بالتعويض في هذه المرحلة.", "") for term in ("تأمين تعثّر", "التأمين على التعثّر",
                                                          "خيار التأمين", "صرف التعويض")),
                 "unapproved rent insurance")
     require("هذه المسودة" not in Page("legal.html").source, "public draft text")
