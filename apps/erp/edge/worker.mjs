@@ -17,7 +17,8 @@ export async function handle(request,env,send=fetch){
     !/^https:\/\/[a-z0-9]+\.supabase\.co$/.test(env.SUPABASE_URL)||
     !origin.startsWith('https://')||origin!==env.PREVIEW_ORIGIN)return json(null,503)
  const auth=request.headers.get('Cookie')?.match(/(?:^|; *)__Host-preview=([^;]+)/)?.[1]
- const remote=(route,init={})=>send(env.SUPABASE_URL+route,{...init,redirect:'error',headers:{
+ const remote=(route,init={})=>send(env.SUPABASE_URL+route,{...init,cache:'no-store',redirect:'error',headers:{
+    'Cache-Control':'no-cache, no-store',Pragma:'no-cache',
     apikey:env.SUPABASE_PUBLISHABLE_KEY,'Content-Type':'application/json',
     ...(auth&&route!='/auth/v1/token?grant_type=password'?{Authorization:'Bearer '+auth}:{})}})
  const redirect=(session,age)=>new Response(null,{status:303,headers:{...secure,Location:'/portal',
@@ -28,10 +29,11 @@ export async function handle(request,env,send=fetch){
  if(request.method==='POST'&&!referral&&!lead){
     if(request.headers.get('Origin')!==origin)return json(null,403)
     if(path==='/logout'){
-       if(auth)await remote('/auth/v1/logout?scope=local',{method:'POST'}).catch(()=>null)
+       const revoked=!auth||await remote('/auth/v1/logout?scope=local',{method:'POST'}).then(r=>r.ok).catch(()=>false)
        const headers=redirect('',0).headers
        headers.delete('Location')
-       return new Response(null,{status:204,headers})
+       headers.set('Clear-Site-Data','"cache"')
+       return new Response(null,{status:revoked?204:503,headers})
     }
     if(path!=='/session'||!request.headers.get('Content-Type')?.startsWith('application/x-www-form-urlencoded'))return json(null,400)
     const data=await request.formData()
@@ -103,7 +105,7 @@ export async function handle(request,env,send=fetch){
  if(path==='/api/hq')return kind==='admin'?json(counts):json(null,403)
  if(path==='/api/policies'){
     if(!['admin','legal'].includes(kind))return json(null,403)
-    const object=await remote('/storage/v1/object/authenticated/ossoolli-preview/drafts.json')
+    const object=await remote('/storage/v1/object/authenticated/ossoolli-preview/drafts.json?read='+crypto.randomUUID())
     if(!object.ok)return json(null,503)
     const drafts=await object.json()
     if(!Array.isArray(drafts)||drafts.length!==48||!drafts.every(d=>typeof d.title==='string'&&typeof d.body==='string'))return json(null,503)

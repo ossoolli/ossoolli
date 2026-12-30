@@ -178,3 +178,32 @@ test('tenant receives only scoped receipt fields, never bank or owner metadata',
  assert.deepEqual(Object.keys(row).sort(),['id','rent','tenantReceipts','unit'])
  assert.equal((await run('/api/records/B','tenant')).status,404)
 })
+
+test('no shared document URL or cached authorization after revocation',async()=>{
+ let live=true
+ const reads=new Set()
+ const request=()=>handle(new Request(origin+'/api/policies',{headers:{Cookie:'__Host-preview=synthetic'}}),env,async(url,init)=>{
+   assert.equal(init.cache,'no-store')
+   assert.equal(init.headers['Cache-Control'],'no-cache, no-store')
+   assert.equal(init.redirect,'error')
+   const {pathname,search}=new URL(url)
+   if(pathname==='/auth/v1/user')return Response.json({id:'synthetic'})
+   if(pathname==='/rest/v1/preview_accounts')return Response.json(live?[{kind:'legal'}]:[])
+   assert.equal(pathname,'/storage/v1/object/authenticated/ossoolli-preview/drafts.json')
+   assert.ok(live && search && !reads.has(search))
+   reads.add(search)
+   return Response.json(Array(48).fill({title:'test',body:'text',signedUrl:'forbidden'}))
+ })
+ for(let n=0;n<2;n++){
+   const r=await request()
+   assert.equal(r.status,200)
+   assert.equal(r.headers.get('cache-control'),'private, no-store')
+   assert.doesNotMatch(await r.text(),/forbidden/)
+ }
+ live=false
+ assert.equal((await request()).status,403)
+ assert.equal(reads.size,2)
+ const failed=await handle(new Request(origin+'/logout',{method:'POST',headers:{Origin:origin,Cookie:'__Host-preview=synthetic'}}),env,async()=>new Response(null,{status:500}))
+ assert.equal(failed.status,503)
+ assert.match(failed.headers.get('set-cookie'),/Max-Age=0/)
+})
