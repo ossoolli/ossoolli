@@ -180,6 +180,8 @@
       setStatus(status, message);
       if (fallback) {
         fallback.href = url;
+        fallback.target = '_blank';
+        fallback.rel = 'noopener noreferrer';
         fallback.hidden = false;
       }
       fallback?.focus();
