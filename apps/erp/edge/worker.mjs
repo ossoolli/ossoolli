@@ -1,3 +1,4 @@
+import {intake} from './intake.mjs'
 import {accessStatus} from './access.mjs'
 import counts from '../../../docs/hq/counts.json' with {type:'json'}
 
@@ -5,7 +6,7 @@ const roles={admin:'الإدارة',finance:'المالية',legal:'القانو
 const secure={
  'Cache-Control':'private, no-store',
  'X-Content-Type-Options':'nosniff',
- 'Referrer-Policy':'no-referrer',
+ 'Referrer-Policy':'same-origin',
  'Content-Security-Policy':"default-src 'self'; object-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'"
 }
 function json(value,status=200){return Response.json(value,{status,headers:secure})}
@@ -22,8 +23,9 @@ export async function handle(request,env,send=fetch){
  const redirect=(session,age)=>new Response(null,{status:303,headers:{...secure,Location:'/portal',
    'Set-Cookie':'__Host-preview='+session+'; Secure; HttpOnly; SameSite=Strict; Path=/; Max-Age='+age}})
  const referral=path==='/api/referral'&&request.method==='POST'
- if(referral&&request.headers.get('Origin')!==origin)return json(null,403)
- if(request.method==='POST'&&!referral){
+ const lead=path==='/api/requests'&&request.method==='POST'
+ if((lead||referral)&&request.headers.get('Origin')!==origin)return json(null,403)
+ if(request.method==='POST'&&!referral&&!lead){
     if(request.headers.get('Origin')!==origin)return json(null,403)
     if(path==='/logout'){
        if(auth)await remote('/auth/v1/logout?scope=local',{method:'POST'}).catch(()=>null)
@@ -40,7 +42,7 @@ export async function handle(request,env,send=fetch){
     if(!result.access_token)return json(null,401)
     return redirect(result.access_token,Math.min(900,result.expires_in||900))
  }
- if(request.method!=='GET'&&!referral)return json(null,405)
+ if(request.method!=='GET'&&!referral&&!lead)return json(null,405)
  const pages=new Map([['/','/home.html'],['/login','/login.html'],...['/brand.png','/site.css','/cairo.woff2','/tajawal.woff2'].map(p=>[p,p])])
  async function serve(file){
     const asset=await env.ASSETS.fetch(new Request(new URL(file,origin)))
@@ -62,13 +64,14 @@ export async function handle(request,env,send=fetch){
  const {kind,scope}=rows[0]
  if(!Object.hasOwn(roles,kind))return json(null,403)
  if(['owner','tenant'].includes(kind)&&!['A','B'].includes(scope))return json(null,403)
+ if(lead)return intake(request,remote,json)
  if(referral||path==='/api/me'||path.startsWith('/api/records/')){
     if(referral&&kind!=='owner')return json(null,403)
     const leases=await remote('/rest/v1/preview_leases?select=id,unit,rent,referral&order=id')
     if(!leases.ok)return json(null,503)
     const list=await leases.json()
     if(!Array.isArray(list))return json(null,503)
-    if(path==='/api/me')return json({role:roles[kind],keys:list.map(row=>row.id)})
+    if(path==='/api/me')return json({intake:true,role:roles[kind],keys:list.map(row=>row.id)})
     const id=referral?await request.text():path.slice('/api/records/'.length)
     const row=list.find(item=>item.id===id)
     if(!row)return json({code:'NOT_FOUND'},404)
@@ -78,7 +81,13 @@ export async function handle(request,env,send=fetch){
        if(!statement.ok)return json(null,503)
        const adjustments=await remote('/rest/v1/preview_adjustments?contract_id=eq.'+encodeURIComponent(row.id)+'&order=settlement_period.desc')
        if(!adjustments.ok)return json(null,503)
-       return json({...row,statements:await statement.json(),adjustments:await adjustments.json()})
+       const [issued,receipts]=await Promise.all([
+         remote('/rest/v1/preview_issued?contract_id=eq.'+encodeURIComponent(row.id)+'&order=period.desc'),
+         remote('/rest/v1/preview_receipts?contract_id=eq.'+encodeURIComponent(row.id)+'&order=due_on.desc')
+       ])
+       if(!issued.ok||!receipts.ok)return json(null,503)
+       return json({...row,statements:await statement.json(),adjustments:await adjustments.json(),
+        issued:await issued.json(),receipts:await receipts.json()})
     }
     const result=await remote('/rest/v1/preview_referrals',{method:'POST',body:JSON.stringify({property_id:row.unit})})
     return result.ok?json({saved:true},201):json(null,result.status===409?409:503)

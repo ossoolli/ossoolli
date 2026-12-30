@@ -110,13 +110,19 @@ await db.exec('reset role')
 await db.exec(readFileSync(new URL('./006_ledger.sql',import.meta.url),'utf8'))
 await db.exec(readFileSync(new URL('./007_reviews.sql',import.meta.url),'utf8'))
 await db.exec(readFileSync(new URL('./008_periods.sql',import.meta.url),'utf8'))
+await db.exec(readFileSync(new URL('./009_adjustments.sql',import.meta.url),'utf8'))
+await db.exec(readFileSync(new URL('./010_booking.sql',import.meta.url),'utf8'))
+await db.exec(readFileSync(new URL('./011_requests.sql',import.meta.url),'utf8'))
+await db.exec(readFileSync(new URL('./012_issue.sql',import.meta.url),'utf8'))
+await db.exec(`insert into accounting_periods select c.id,d::date from contracts c cross join
+ unnest(array['2020-01-01','2020-02-01','2020-03-01','2027-01-01','2027-02-01','2027-03-01']) d`)
 await db.exec(`
  insert into units select id,id from properties;
  insert into contract_versions select id,1,id,id,'2019-01-01' from contracts where id<>${id(22)};
  insert into approvals select id,id,1,'mandate',now(),owner_user from contracts where id<>${id(22)};
  insert into bank_mandates(contract_id,version,approval,basis_points,cap_fils,valid_from,valid_until,status,owner_user)
  select id,1,id,1000,null,'2019-01-01','2027-12-31','mock_active',owner_user from contracts where id<>${id(22)};
- insert into bank_lines select 'MOCK-credit',id,1,owner_user,'credit',500000,now() from contracts where id=${id(21)};
+ insert into bank_lines select 'MOCK-credit',id,1,owner_user,'credit',500000,now(),'2027-01-01' from contracts where id=${id(21)};
 `)
 const entry=(kind,fils,ref,reverse=null)=>db.query(`
  insert into ledger(contract_id,version,due_on,kind,fils,source_ref,reverses,bank_ref)
@@ -141,7 +147,7 @@ await entry('bank_net',450000,'net')
 await check(['500000','50000','450000','matched_mock'])
 assert.equal((await db.query("select id from postings group by id having count(*)<>2 or sum(case when side='debit' then fils else -fils end)<>0")).rows.length,0)
 await assert.rejects(entry('payment',1,'line2'),/conflicting replay/)
-await assert.rejects(db.exec('truncate ledger'),/append only/)
+await assert.rejects(db.exec('truncate ledger,adjustments'),/append only/)
 await assert.rejects(db.exec('delete from ledger'),/append only/)
 await assert.rejects(db.exec('update ledger set fils=1'),/append only/)
 await db.exec('set role authenticated')
@@ -177,24 +183,30 @@ await db.exec(`insert into period_closures(contract_id,version,period) values(${
 console.log('First partial month and version selection PASS')
 await db.exec("insert into period_closures(contract_id,version,period) values("+id(21)+",1,'2027-01-01')")
 await assert.rejects(entry("payment",1,"late"),/PERIOD_CLOSED/)
-await db.exec(readFileSync(new URL('./009_adjustments.sql',import.meta.url),'utf8'))
+
 await db.exec(`insert into period_closures(contract_id,version,period) values(${id(21)},1,'2020-01-01')`)
-const adjust=(amount,key)=>db.query(`insert into adjustments(original_id,source_ref,receipt_delta,reason,received_at)
- select id,$1,$2,'correction','2020-02-01' from ledger where source_ref='MOCK-overdue' returning fee_delta`,['MOCK-'+key,amount])
-for(const [amount,key,delta] of [[5,'a',1],[5,'b',0],[5,'c',1],[-10,'d',-1]]){
- assert.equal(Number((await adjust(amount,key)).rows[0].fee_delta),delta)
+await db.exec(`insert into bank_lines select 'MOCK-late-'||k,id,1,owner_user,'credit',5,'2020-02-05','2020-01-20'
+ from contracts cross join unnest(array['a','b','c']) k where id=${id(21)}`)
+const adjust=(amount,key)=>db.query(`insert into adjustments(original_id,source_ref,receipt_delta,reason,bank_ref)
+ select id,$1,$2,'late_credit',$3 from ledger where source_ref='MOCK-overdue' returning fee_delta`,['MOCK-'+key,amount,'MOCK-late-'+key])
+for(const [key,delta] of [['a',1],['b',0],['c',1]]){
+ assert.equal(Number((await adjust(5,key)).rows[0].fee_delta),delta)
 }
 assert.equal((await adjust(5,'a')).rows.length,0)
 await assert.rejects(adjust(4,'a'),/IDEMPOTENCY_CONFLICT/)
-await assert.rejects(adjust(-6,'e'),/OUT_OF_RANGE/)
+await db.exec(`insert into adjustments(original_id,source_ref,receipt_delta,reason,reversal_of,received_at)
+ select original_id,'MOCK-reverse-a',-5,'correction',id,'2020-03-05' from adjustments where source_ref='MOCK-a'`)
+await assert.rejects(db.exec('truncate adjustments'),/append only/)
+await assert.rejects(db.exec("update period_closures set closed_at=now()"),/append only/)
+await assert.rejects(db.exec("insert into ledger(contract_id,version,due_on,kind,fils,source_ref) values("+id(21)+",1,'2024-02-01','charge',1,'MOCK-missing')"),/MISSING_PERIOD/)
 await assert.rejects(db.exec('delete from adjustments'),/append only/)
 assert.equal((await db.query('select id from adjustment_postings group by id,kind having sum((2*debit-1)*fils)<>0')).rows.length,0)
 assert.equal(Number((await db.query("select paid from owner_statement where due_on='2020-01-01'")).rows[0].paid),0)
 await db.exec('set role authenticated')
 for(const n of [1,2,4]){
  await db.exec('set test.subject='+id(n))
- const {rows}=await db.query("select receipt_delta_fils,fee_delta_fils,net_delta_fils from preview_adjustments where settlement_period=date_trunc('month',now() at time zone 'Asia/Amman')::date")
- assert.deepEqual(rows.map(Object.values),n===1?[['5','1','4']]:[])
+ const {rows}=await db.query("select receipt_delta_fils,fee_delta_fils,net_delta_fils from preview_adjustments order by settlement_period")
+ assert.deepEqual(rows.map(Object.values),n===1?[['15','2','13'],['-5','-1','-4']]:[])
  await assert.rejects(db.query('select source_ref from adjustments'),{code:'42501'})
 }
 console.log('T-ADJ 01-05: sequential deltas, reversal, closed original, scope, replay PASS')
@@ -209,4 +221,27 @@ for(const [amount,rate,fee] of [
  assert.equal(((BigInt(amount)*BigInt(rate)+5000n)/10000n).toString(),fee)
 }
 console.log('T-CALC 01–06,08–10 and above MAX_SAFE_INTEGER PASS. 07 pending decision')
+await db.exec('reset role')
+const submit=(n,consent=true,name='TEST-ONLY')=>db.query("select public.preview_request("+id(n)+",$1,'0000000001',null,$2,'preview-v2') as ref",[name,consent])
+await db.exec('set role anon')
+await assert.rejects(submit(41),{code:'42501'})
+await db.exec('reset role;set role authenticated;set test.subject='+id(1))
+await assert.rejects(submit(41,false),/NO_CONSENT/)
+const receipt=(await submit(41)).rows[0].ref
+assert.equal((await submit(41)).rows[0].ref,receipt)
+await assert.rejects(submit(41,true,'TEST-B'),/KEY_CONFLICT/)
+await assert.rejects(submit(42),/DUPLICATE_REQUEST/)
+await submit(43,true,'TEST-B')
+await submit(44,true,'TEST-C')
+await assert.rejects(submit(45,true,'TEST-D'),/SLOW_DOWN/)
+await db.exec('set test.subject='+id(2))
+assert.equal((await db.query('select * from requests')).rows.length,0)
+await assert.rejects(db.exec('delete from requests'),{code:'42501'})
+await db.exec('reset role; insert into request_staff values('+id(2)+');set role authenticated')
+assert.equal((await db.query('select * from requests')).rows.length,3)
+assert.equal((await db.query('select * from request_audit')).rows.length,3)
+console.log('Intake: consent, idempotency, duplicates, throttling, assigned staff and audit PASS')
+await db.exec('reset role;set constraints all immediate')
+assert.equal((await db.query('select count(*)::int as n from issued_statements')).rows[0].n,2)
+await assert.rejects(db.exec('delete from issued_statements'),/append only/)
 await db.close()

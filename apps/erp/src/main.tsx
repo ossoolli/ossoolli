@@ -1,3 +1,4 @@
+import {RequestForm} from './RequestForm'
 import {Register,Profile} from './Account'
 import {CaseReview,Approvals,Documents,Decision} from './Portal'
 import {createRoot} from 'react-dom/client'
@@ -43,9 +44,9 @@ function App(){
    return ()=>{active=false}
  },[selected])
  if(error)return <p>تعذر فتح الحساب المحلي. شغّل خادم المعاينة المحمي.</p>
- if(session&&!session.keys.length)return <p>لا توجد عقود مرتبطة بهذا الحساب حتى الآن.</p>
+ if(session&&!session.keys.length)return <>{session.intake&&<RequestForm/>}<p>لا توجد عقود مرتبطة بهذا الحساب حتى الآن.</p></>
  if(!session||!record)return <p>تحميل الحساب…</p>
- return <>{session.keys.length>1&&<label>ملف الاختبار <select value={selected} onChange={e=>{load(undefined);select(e.target.value)}}>
+ return <>{session.intake&&<RequestForm/>}{session.keys.length>1&&<label>ملف الاختبار <select value={selected} onChange={e=>{load(undefined);select(e.target.value)}}>
  {session.keys.map(k=><option key={k}>{k}</option>)}</select></label>}
  {session.role==='المالك'&&record.referral!==undefined&&<Referral key={selected} record={record}/>}
  <Workspace key={selected} role={session.role} record={record}/></>
@@ -109,6 +110,8 @@ function Workspace({role,record}:{role:string,record:RecordView}){
  <p>تأكيد تجريبي فقط · الخصم {s.mock_confirmed_fee_fils} · الإيداع {s.mock_confirmed_net_fils}</p>
  <p>{s.state==='matched_mock'?'مطابقة اصطناعية فقط':s.state==='awaiting_bank'?'بانتظار تأكيد البنك':'تحتاج مراجعة'}</p>
  </article>)}
+ {record.issued?.map(item=><article key={item.id}><h3>كشف مغلق · {item.period}</h3><p>صافي متوقع {item.expected_net_fils} فلس · مرجع {item.id}</p></article>)}
+ {record.receipts?.map(item=><p key={item.receipt_id}>إيصال مطابقة تجريبي {item.receipt_id} · استحقاق {item.due_on} · {item.amount_fils} فلس</p>)}
  {record.adjustments?.map(a=><article key={a.origin_period+a.settlement_period+a.version}>
  <h3>تسوية {a.settlement_period} عن استحقاق {a.origin_period}</h3>
  <p>فرق المحصّل {a.receipt_delta_fils} · فرق العمولة {a.fee_delta_fils} · فرق الصافي {a.net_delta_fils}</p>

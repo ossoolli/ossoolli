@@ -10,7 +10,7 @@ function run(path,kind='owner',scope='A',valid=true){
  return handle(request,env,async url=>{
     const p=new URL(url).pathname
     if(p==='/auth/v1/user')return Response.json({id:'test',user_metadata:{role:'admin'}},{status:valid?200:401})
-    if(p==='/rest/v1/preview_adjustments'||p==='/rest/v1/preview_statements')return Response.json([])
+    if(p==='/rest/v1/preview_issued'||p==='/rest/v1/preview_receipts'||p==='/rest/v1/preview_adjustments'||p==='/rest/v1/preview_statements')return Response.json([])
     if(p==='/rest/v1/preview_leases')return Response.json(scope==='A'?[{id:'A',unit:'u',rent:300}]:[])
     if(p==='/rest/v1/preview_accounts')return Response.json([{kind,scope}])
     if(p==='/storage/v1/object/authenticated/ossoolli-preview/drafts.json')return Response.json(Array.from({length:48},()=>({title:'test',body:'test'})))
@@ -119,7 +119,7 @@ test('owner-only statements, no transfer commands and scoped logout',async()=>{
   const response=await run('/api/records/A',role)
   assert.equal(response.status,200)
   const record=await response.json()
-  for(const field of ['statements','adjustments'])
+  for(const field of ['statements','adjustments','issued','receipts'])
    assert.equal(Object.hasOwn(record,field),['owner','finance','admin'].includes(role))
  }
  let revoked=false
@@ -134,5 +134,40 @@ test('owner-only statements, no transfer commands and scoped logout',async()=>{
  for(const path of ['/api/deductions','/api/reconciliation','/api/transfers']){
    const response=await handle(new Request(origin+path,{method:'POST',headers:{Origin:origin}}),env,()=>assert.fail('unexpected upstream'))
    assert.ok(response.status>=400)
+ }
+})
+test('form posts require same-origin browser headers and an authenticated synthetic account',async()=>{
+ const portal=await handle(new Request(origin+'/portal'),env)
+ assert.equal(portal.headers.get('Referrer-Policy'),'same-origin')
+ const key=crypto.randomUUID()
+ const payload={key,phone:'0000000000',name:'TEST-ONLY',need:'',notice:'preview-v2',consent:true,website:''}
+ const invoke=(changes,reply,site=origin)=>handle(new Request(origin+'/api/requests',{
+  method:'POST',headers:{Cookie:'__Host-preview=synthetic',Origin:site,'Content-Type':'application/json'},
+  body:JSON.stringify({...payload,...changes})
+ }),env,async(url,opts)=>{
+  switch(new URL(url).pathname){
+   case '/auth/v1/user':return Response.json({id:'test'})
+   case '/rest/v1/preview_accounts':return Response.json([{kind:'owner',scope:'A'}])
+   case '/rest/v1/rpc/preview_request':
+    assert.equal(new URL(url).search,'')
+    assert.equal(JSON.parse(opts.body).p_key,key)
+    return reply()
+  }
+  throw Error('unexpected request')
+ })
+ for(const invalid of [{consent:false},{notice:'old'},{website:'spam'},{actor:'test'},{name:'TEST123'},{phone:'invalid'}])
+  assert.equal((await invoke(invalid)).status,422)
+ assert.equal((await invoke({},null,'https://other.invalid')).status,403)
+ for(const [reply,status] of [
+  [()=>Response.json(key),201],[()=>Response.json('invalid'),503],
+  [()=>Response.json({message:'DUPLICATE_REQUEST'},{status:400}),409],
+  [()=>Response.json({message:'SLOW_DOWN'},{status:400}),429],
+  [()=>new Response(null,{status:500}),503],[()=>{throw Error('offline')},503]
+ ]){
+  const result=await invoke({},reply)
+  assert.equal(result.status,status)
+  const data=await result.json()
+  if(status===201)assert.equal(data.reference,key)
+  else assert.equal(data,null)
  }
 })
