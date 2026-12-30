@@ -49,19 +49,33 @@
 
   }
 
+  // Only fixed event labels may cross the optional analytics boundary.
+  const events = new Set([
+    'owner_path', 'yield_open', 'form_start', 'draft_ready',
+    'draft_whatsapp_click', 'whatsapp_click', 'lead_success'
+  ]);
+
   function track(eventName) {
     const analytics = config.analytics || {};
-    if (!analytics.provider || !analytics.id) return;
+    if (!analytics.provider || !analytics.id || !events.has(eventName)) return;
     const provider = String(analytics.provider).toLowerCase();
-    if (provider === 'plausible' && typeof window.plausible === 'function') {
-      window.plausible(eventName);
-    } else if (provider === 'goatcounter' && window.goatcounter && typeof window.goatcounter.count === 'function') {
-      window.goatcounter.count({ path: `${location.pathname}#${eventName}`, title: eventName, event: true });
+    try {
+      let result;
+      if (provider === 'plausible' && typeof window.plausible === 'function') {
+        result = window.plausible(eventName);
+      } else if (provider === 'goatcounter') {
+        // An arbitrary URL (including a missing page) may contain private text.
+        result = window.goatcounter?.count?.({ path: '/events/' + eventName, title: eventName, event: true });
+      }
+      result?.catch?.(() => {});
+    } catch {
+      // Analytics failures must never change the outcome of a lead submission.
     }
   }
   window.ossoolliTrack = track;
 
   function initAnalytics() {
+    if (document.querySelector('link[rel="canonical"]')?.href.endsWith('/404.html')) return;
     const analytics = config.analytics || {};
     if (!analytics.provider || !analytics.id) return;
     const provider = String(analytics.provider).toLowerCase();
@@ -131,7 +145,6 @@
     };
     kind?.addEventListener('input', syncCall);
     window.addEventListener('pageshow', syncCall);
-    form.addEventListener('reset', () => queueMicrotask(syncCall));
     syncCall();
     const chooseTopic = topic => {
       if (!kind || !topic || !Array.from(kind.options).some(option => option.value === topic)) return;
@@ -148,9 +161,25 @@
     let lastAttempt = 0;
     let startTracked = false;
 
-    form.addEventListener('focusin', () => {
-      if (!startTracked) { startTracked = true; track('form_start'); }
-    }, { once: true });
+    form.addEventListener('input', event => {
+      if (!startTracked && event.isTrusted && event.target.name !== 'website') {
+        startTracked = true;
+        track('form_start');
+      }
+    });
+
+    function clearDraft() {
+      if (!fallback) return;
+      fallback.hidden = true;
+      fallback.removeAttribute('href');
+    }
+
+    form.addEventListener('reset', () => {
+      queueMicrotask(syncCall);
+      startTracked = false;
+      clearDraft();
+      if (!submitting) setStatus(status, '');
+    });
 
     const getFormData = () => {
       const data = new FormData(form);
@@ -182,6 +211,10 @@
         `ملاحظات: ${data.notes || 'لا توجد'}`
       ];
       const url = `https://wa.me/962780719787?text=${encodeURIComponent(lines.join('\n'))}`;
+      if (fallback && !fallback.hidden && fallback.getAttribute('href') === url) {
+        fallback.focus();
+        return;
+      }
       setStatus(status, message);
       if (fallback) {
         fallback.href = url;
@@ -233,26 +266,23 @@
       }
       if (!form.reportValidity()) return;
 
-      const now = Date.now();
-      lastAttempt = now;
-      submitting = true;
-      const sentRevision = revision;
-      if (button) button.disabled = true;
-      if (fallback) fallback.hidden = true;
-      setStatus(status, 'جارٍ تجهيز طلبك…');
-
       const supabase = config.supabase || {};
       const configured = typeof supabase.url === 'string' && /^https:\/\//.test(supabase.url) &&
         typeof supabase.anonKey === 'string' && supabase.anonKey.length > 20 &&
         !/YOUR_URL|YOUR_KEY|placeholder/i.test(`${supabase.url} ${supabase.anonKey}`);
 
+      // A local WhatsApp draft sends nothing. Rate-limit only network submissions.
       if (!configured) {
         showFallback(data);
-        submitting = false;
-        if (button) button.disabled = false;
         return;
       }
 
+      lastAttempt = Date.now();
+      submitting = true;
+      const sentRevision = revision;
+      if (button) button.disabled = true;
+      clearDraft();
+      setStatus(status, 'جارٍ تجهيز طلبك…');
       try {
         const endpoint = `${supabase.url.replace(/\/$/, '')}/rest/v1/leads`;
         const payload = {
@@ -286,7 +316,6 @@
         form.reset();
         setFieldError('name', '');
         setFieldError('phone', '');
-        startTracked = false;
         track('lead_success');
       } catch (_) {
         if (sentRevision === revision) showFallback(data, 'لم نتمكن من تأكيد حفظ الطلب. راجع التفاصيل قبل التواصل عبر واتساب.');
@@ -300,7 +329,7 @@
     form.querySelectorAll('input,textarea,select').forEach(field => {
       field.addEventListener('input', () => {
         revision += 1;
-        if (fallback) { fallback.hidden = true; fallback.removeAttribute('href'); }
+        clearDraft();
         if (!submitting) setStatus(status, '');
         if (field.id === 'name' || field.id === 'phone' || field.id === 'units' || field.id === 'privacy-consent') setFieldError(field.id, '');
         else field.setCustomValidity('');
@@ -363,7 +392,7 @@
     document.querySelectorAll('.paths a').forEach(link => {
       link.addEventListener('click', () => track('owner_path'));
     });
-    document.getElementById('whatsapp-fallback')?.addEventListener('click', () => track('whatsapp_click'));
+    document.getElementById('whatsapp-fallback')?.addEventListener('click', () => track('draft_whatsapp_click'));
   }
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init, { once: true });

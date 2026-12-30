@@ -117,6 +117,7 @@ python3 -m http.server 8000 --bind 127.0.0.1
 node --check script.js
 node --check site-config.js
 node --check estimate.js
+node --test tools/analytics.test.cjs
 npx --yes html-validate@10.5.0 index.html about.html legal.html lawyers.html partners.html login.html 404.html owner.html investors.html apartment.html building.html commercial.html arrears.html
 python3 tools/check-links.py
 python3 tools/check-owner-paths.py
@@ -125,6 +126,8 @@ npx --yes @lhci/cli@0.14.0 autorun --config=.lighthouserc.json
 ```
 
 تشغّل `.github/workflows/checks.yml` فحوص HTML والروابط والمراسي وJavaScript والميزانيات على Pull Request، ثم Lighthouse CI على النسخة المحمولة. حدود Lighthouse المضبوطة: الأداء ≥90، وإمكانية الوصول وأفضل الممارسات وSEO ≥95، وLCP ≤2.5 ثانية، وCLS ≤0.1. فحص الأحجام يضع 150 KiB حدًا لمجموع HTML/CSS/JS المضغوط لكل صفحة و120 KiB للصورة و150 KiB لمجموع الخطوط. INP مقياس ميداني لا تثبته معاينة Lighthouse المحلية وحدها.
+
+للتأكد من عمل النموذج عند تعطل القياس، شغّل `python3 tools/check-lead-flow.py` في بيئة اختبار فيها Playwright وChromium. يقرأ الاختبار ملفات المشروع محليًا ويحظر الطلبات الخارجية. يمكن تحديد مسار المتصفح بمتغير `CHROME_PATH` وحفظ آثار اختبار اصطناعية باستخدام `--trace-dir` في مجلد خاص خارج المستودع. لا تُستخدم بيانات زوار. راجع [تفسير الأحداث وحدود الاختبار](docs/owner-journey.md#measurement).
 
 ملف `.github/workflows/actions.lock` المولّد يربط إجراءات GitHub Actions بإصداراتها وبصمات commits. عند تعديل ملفات سير العمل، ثبّت إضافة GitHub الرسمية `github/gh-actions-lock` ثم شغّل `gh actions-lock` من جذر المستودع، وراجع التغييرات والزم ملف سير العمل وملف القفل معًا.
 
