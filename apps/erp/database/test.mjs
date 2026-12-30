@@ -28,5 +28,27 @@ for(const [n,expected] of [[1,[300]],[2,[300]],[3,[300,450]],[4,[450]],[5,[]]]){
  await assert.rejects(db.query("update membership set kind='manager'"),{code:'42501'})
  await assert.rejects(db.query('delete from contracts'),{code:'42501'})
 }
-await db.close()
 console.log('RLS PASS')
+await db.exec(`
+reset role;
+create table auth.users(id uuid primary key);
+create schema storage;
+create table storage.buckets(id text primary key,name text,public boolean);
+create table storage.objects(bucket_id text,name text);
+alter table storage.objects enable row level security;
+grant usage on schema storage to authenticated;
+grant select on storage.objects to authenticated;
+`)
+await db.exec(readFileSync(new URL('./002_storage.sql',import.meta.url),'utf8'))
+await db.exec(`
+insert into auth.users values (${id(1)}),(${id(2)});
+insert into public.preview_accounts values (${id(1)},'owner','A'),(${id(2)},'legal',null);
+insert into storage.objects values ('ossoolli-preview','drafts.json'),('ossoolli-preview','other'),('other','drafts.json');
+set role authenticated;`)
+for(const [n,expected] of [[1,0],[2,1],[3,0]]){
+ await db.exec('set test.subject='+id(n))
+ assert.equal((await db.query('select * from storage.objects')).rows.length,expected)
+ await assert.rejects(db.query("update public.preview_accounts set kind='admin'"),{code:'42501'})
+}
+await db.close()
+console.log('Private storage policy PASS (mock storage schema)')
