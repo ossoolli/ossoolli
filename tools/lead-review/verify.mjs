@@ -1,3 +1,4 @@
+import {prepare,checkDesk} from './desk.mjs'
 import pg from 'pg'
 import {readFileSync} from 'node:fs'
 import {spawn} from 'node:child_process'
@@ -12,9 +13,10 @@ assert.equal((await db.query("select current_setting('data_directory') as dir"))
 const secret=randomBytes(32).toString('hex'),pass=randomBytes(24).toString('hex')
 await db.query("create role anon;create role authenticated; create role service_role; create role authenticator login noinherit password '"+pass+"'; grant anon,authenticated to authenticator")
 await db.query(readFileSync('../../apps/erp/database/016_public_leads.sql','utf8'))
+await prepare(db)
 const server=spawn('./postgrest',[],{env:{PGRST_DB_URI:'postgres://authenticator:'+pass+'@127.0.0.1:5432/postgres',PGRST_JWT_SECRET:secret,PGRST_DB_ANON_ROLE:'anon',PGRST_SERVER_HOST:'127.0.0.1',PGRST_LOG_LEVEL:'crit'},stdio:'ignore'})
-const jwt=role=>{
- const data=[{alg:'HS256',typ:'JWT'},{role,exp:Math.floor(Date.now()/1000)+90}].map(x=>Buffer.from(JSON.stringify(x)).toString('base64url')).join('.')
+const jwt=(role,identity={})=>{
+ const data=[{alg:'HS256',typ:'JWT'},{...identity,role,exp:Math.floor(Date.now()/1000)+90}].map(x=>Buffer.from(JSON.stringify(x)).toString('base64url')).join('.')
  return data+'.'+createHmac('sha256',secret).update(data).digest('base64url')
 }
 const base='http://127.0.0.1:3000'
@@ -123,5 +125,6 @@ try{
   await page.locator('a').waitFor()
   assert.equal((await db.query('select * from ossoolli_public.audit')).rowCount,5)
   console.log('375/1440 browser to PostgreSQL, lost reply, fresh challenge, edit, malformed 201, withdrawal, 429 PASS')
+  await checkDesk(db,browser,jwt,base)
  }finally{await browser.close();app.close()}
 }finally{server.kill();await db.end()}

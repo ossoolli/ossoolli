@@ -113,6 +113,7 @@ jobs:
       - uses: actions/setup-node@v4.4.0
         with:
           node-version: 24
+      - run: cd apps/erp && npm ci --ignore-scripts && npm run build && node --test edge/test.mjs
       - run: node --test apps/erp/edge/public-intake.test.mjs
       - working-directory: tools/lead-review
         run: |

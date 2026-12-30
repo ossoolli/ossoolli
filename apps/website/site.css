@@ -12,3 +12,7 @@ summary{cursor:pointer;padding:12px 0}details+details{border-top:1px solid #bad3
 input,button{display:block;padding:12px;max-width:100%;font:inherit;margin-block:10px}
 @media(min-width:800px){.hero{grid-template-columns:1.5fr 1fr}.cards{grid-template-columns:repeat(3,1fr)}}
 @media(prefers-color-scheme:dark){body{background:#091c29;color:#edfffe}article,section{background:#123246}article{background:#0c2838}a,em{color:#8de5cf}img{background:white;border-radius:12px}}
+#queue{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));gap:16px}
+#queue article,#contact:not(:empty){padding:18px;border-radius:16px;border:1px solid #cfdfdb;background:white}
+#queue button,#reload{color:white;background:#075e57;border:0;border-radius:10px;cursor:pointer}
+#close,#exit{display:inline-block;border:1px solid #a5bfba;border-radius:10px;background:white;color:#173f48;cursor:pointer}

@@ -1,3 +1,4 @@
+import {desk} from './desk.mjs'
 import {intake} from './intake.mjs'
 import {accessStatus} from './access.mjs'
 import counts from '../../../docs/hq/counts.json' with {type:'json'}
@@ -21,12 +22,14 @@ export async function handle(request,env,send=fetch){
     'Cache-Control':'no-cache, no-store',Pragma:'no-cache',
     apikey:env.SUPABASE_PUBLISHABLE_KEY,'Content-Type':'application/json',
     ...(auth&&route!='/auth/v1/token?grant_type=password'?{Authorization:'Bearer '+auth}:{})}})
- const redirect=(session,age)=>new Response(null,{status:303,headers:{...secure,Location:'/portal',
+ const redirect=(session,age,destination='/portal')=>new Response(null,{status:303,headers:{...secure,Location:destination,
    'Set-Cookie':'__Host-preview='+session+'; Secure; HttpOnly; SameSite=Strict; Path=/; Max-Age='+age}})
+ const deskPath=['/desk','/desk.js','/api/desk','/api/desk/contact'].includes(path)
+ if(deskPath && env.REVIEW_DESK!=='synthetic-only')return json(null,404)
  const referral=path==='/api/referral'&&request.method==='POST'
  const lead=path==='/api/requests'&&request.method==='POST'
  if((lead||referral)&&request.headers.get('Origin')!==origin)return json(null,403)
- if(request.method==='POST'&&!referral&&!lead){
+ if(request.method==='POST'&&!referral&&!lead&&!deskPath){
     if(request.headers.get('Origin')!==origin)return json(null,403)
     if(path==='/logout'){
        const revoked=!auth||await remote('/auth/v1/logout?scope=local',{method:'POST'}).then(r=>r.ok).catch(()=>false)
@@ -42,9 +45,10 @@ export async function handle(request,env,send=fetch){
     if(!response.ok)return json(null,401)
     const result=await response.json()
     if(!result.access_token)return json(null,401)
-    return redirect(result.access_token,Math.min(900,result.expires_in||900))
+    return redirect(result.access_token,Math.min(900,result.expires_in||900),
+      env.REVIEW_DESK==='synthetic-only'&&data.get('destination')==='desk'?'/desk':'/portal')
  }
- if(request.method!=='GET'&&!referral&&!lead)return json(null,405)
+ if(request.method!=='GET'&&!referral&&!lead&&!deskPath)return json(null,405)
  const pages=new Map([['/','/home.html'],['/login','/login.html'],...['/brand.png','/site.css','/cairo.woff2','/tajawal.woff2'].map(p=>[p,p])])
  async function serve(file){
     const asset=await env.ASSETS.fetch(new Request(new URL(file,origin)))
@@ -54,11 +58,14 @@ export async function handle(request,env,send=fetch){
  }
  if(pages.has(path))return serve(pages.get(path))
  const denied=()=>path==='/portal'?new Response(login,{headers:{...secure,'Content-Type':'text/html; charset=utf-8'}}):json(null,401)
+ if(!auth && path==='/desk' && request.method==='GET')
+    return new Response(login.replace('<button>', '<input type="hidden" name="destination" value="desk"><button>'),{headers:{...secure,'Content-Type':'text/html; charset=utf-8'}})
  if(!auth)return denied()
  const user=await remote('/auth/v1/user')
  if(!user.ok)return denied()
  const {id}=await user.json()
  if(!id)return denied()
+ if(deskPath)return desk(request,remote,json,serve)
  const access=await remote('/rest/v1/preview_accounts?select=kind,scope&user_id=eq.'+encodeURIComponent(id))
  if(!access.ok)return json(null,403)
  const rows=await access.json()
