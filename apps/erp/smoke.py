@@ -1,3 +1,4 @@
+import os
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from threading import Thread
 from functools import partial
@@ -6,7 +7,7 @@ server=ThreadingHTTPServer(('127.0.0.1',0),partial(SimpleHTTPRequestHandler,dire
 Thread(target=server.serve_forever,daemon=True).start()
 url=f'http://127.0.0.1:{server.server_port}/'
 with sync_playwright() as pw:
-    browser=pw.chromium.launch()
+    browser=pw.chromium.launch(executable_path=os.getenv("CHROMIUM"))
     for width,theme in [(360,'dark'),(1280,'light')]:
         page=browser.new_page(viewport={'width':width,'height':850},color_scheme=theme)
         page.set_default_timeout(3000)
@@ -22,6 +23,7 @@ with sync_playwright() as pw:
         page.get_by_text('انتهت المحاكاة',exact=False).wait_for()
         for link in page.locator('nav a').all():
             link.click()
+            page.locator('nav a[aria-current]').filter(has_text=link.inner_text()).wait_for()
             page.locator('main h1').wait_for()
             assert page.evaluate('document.documentElement.scrollWidth<=innerWidth')
         assert page.locator('li').count()==48

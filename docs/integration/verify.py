@@ -15,3 +15,11 @@ for src,base in zip([website,erp,hq],['.',sys.argv[1],sys.argv[2]]):
         if src is erp and f['path'] in ('tsconfig.json','tsconfig.node.json','vite.config.ts','src/types/ossoolli.ts','src/types/database.types.ts','src/components/Icon/IconHome.tsx'):
             assert git('.','hash-object','apps/erp/'+f['path']).strip()==f['sha']
     print(src['repo'],len(src['files']))
+import hashlib
+checks=Path('docs/hq/SHA256SUMS')
+assert checks.read_text()==git(sys.argv[2],'show',hq['commit']+':SHA256SUMS')
+for line in checks.read_text().splitlines():
+    digest,path=line.split('  ',1)
+    data=subprocess.check_output(['git','-C',sys.argv[2],'show',hq['commit']+':'+path])
+    assert hashlib.sha256(data).hexdigest()==digest,path
+print('HQ SHA-256',len(checks.read_text().splitlines()))
