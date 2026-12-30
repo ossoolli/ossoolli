@@ -1,0 +1,27 @@
+<!doctype html><html lang="ar" dir="rtl"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'self' 'unsafe-inline'; connect-src 'self'; form-action 'none'; base-uri 'none'">
+<title>أصولي | تجربة طلب التواصل</title>
+<style>
+*{box-sizing:border-box}body{background:#eff5f4;color:#14374b;margin:0;padding:4vw;font:18px/1.65 system-ui}main{max-width:34rem;margin:auto;background:white;padding:clamp(1rem,4vw,3rem);border-radius:20px;border-top:6px solid #007769}
+label,button,input:not([type=checkbox]),select{display:block;width:100%;margin:.5rem 0}
+input,button,select{border:1px solid #849b9f;border-radius:9px;background:white;padding:.6rem;font:inherit;color:inherit}
+button{background:#076b60;color:white;cursor:pointer}button:disabled{opacity:.55;cursor:default}p{overflow-wrap:anywhere}a,b{color:#076b60}
+</style>
+<main><b>أصولي · مراجعة محلية</b><h1>طلب تواصل تجريبي</h1>
+<p>استخدم بيانات اصطناعية فقط. يُحفظ الاسم والهاتف والاحتياج في قاعدة الاختبار المحلية لأغراض التحقق. لا تدخل بيانات مستأجرين أو وثائق.</p>
+<form method="post" autocomplete="off">
+<label>الاسم التجريبي<input name="name" minlength="2" maxlength="80" required></label>
+<label>الهاتف التجريبي<input name="phone" dir="ltr" type="tel" maxlength="28" required></label>
+<label>الاحتياج (اختياري)<select name="need"><option value="">غير محدد</option><option value="apartment">شقة</option><option value="building">عمارة</option><option value="commercial">تجاري</option><option value="call">اتصال</option><option value="other">غير ذلك</option></select></label>
+<input hidden name="website" tabindex="-1">
+<label><input type="checkbox" name="consent" required> أوافق على حفظ البيانات الاصطناعية لهذا الاختبار فقط.</label>
+<button disabled>حفظ الطلب التجريبي</button>
+<p role="status"></p>
+<a hidden href="https://wa.me/962780719787" rel="noreferrer noopener" target="_blank">فتح واتساب يدويًا دون نقل البيانات</a>
+</form></main>
+<script type="module">
+import {bindLead} from './public-form-snippet.js'
+if (location.hostname==='127.0.0.1') bindLead(document.querySelector('form'),async()=>crypto.randomUUID())
+</script></html>
