@@ -10,6 +10,7 @@ function run(path,kind='owner',scope='A',valid=true){
  return handle(request,env,async url=>{
     const p=new URL(url).pathname
     if(p==='/auth/v1/user')return Response.json({id:'test',user_metadata:{role:'admin'}},{status:valid?200:401})
+    if(p==='/rest/v1/preview_statements')return Response.json([])
     if(p==='/rest/v1/preview_leases')return Response.json(scope==='A'?[{id:'A',unit:'u',rent:300}]:[])
     if(p==='/rest/v1/preview_accounts')return Response.json([{kind,scope}])
     if(p==='/storage/v1/object/authenticated/ossoolli-preview/drafts.json')return Response.json(Array.from({length:48},()=>({title:'test',body:'test'})))

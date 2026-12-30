@@ -104,5 +104,62 @@ for(const [n,props,bills,docs,audit,total] of [
  }
  if(n===2)assert.equal((await db.query('select referral from preview_leases')).rows[0].referral,null)
 }
-await db.close()
 console.log('Properties, collection drafts, arrears, documents, audit, reporting and referral isolation PASS')
+await db.exec('reset role')
+await db.exec('reset role')
+await db.exec(readFileSync(new URL('./006_ledger.sql',import.meta.url),'utf8'))
+await db.exec(`
+ insert into units select id,id from properties;
+ insert into contract_versions select id,1,id,id from contracts;
+ insert into approvals select id,id,1,'mandate',now(),owner_user from contracts;
+ insert into bank_mandates(contract_id,version,approval,basis_points,cap_fils,valid_from,valid_until,status,owner_user)
+ select id,1,id,1000,50000,'2027-01-01','2027-12-31','mock_active',owner_user from contracts;
+ insert into bank_lines select 'MOCK-credit',id,1,owner_user,'credit',500000,now() from contracts where id=${id(21)};
+`)
+const entry=(kind,fils,ref,reverse=null)=>db.query(`
+ insert into ledger(contract_id,version,due_on,kind,fils,source_ref,reverses,bank_ref)
+ values (${id(21)},1,'2027-01-01',$1,$2,$3,$4,$5)
+ on conflict do nothing returning id`,[kind,fils,'MOCK-'+ref,reverse,kind==='payment'?'MOCK-credit':null])
+async function check(expected){
+ const {rows}=await db.query('select paid::text,fee::text,expected_net::text,state from owner_statement')
+ assert.deepEqual(rows.map(Object.values),[expected])
+}
+await entry('charge',500000,'month')
+assert.equal((await entry('charge',500000,'month2')).rows.length,0)
+await check(['0','0','0','review'])
+const first=(await entry('payment',100005,'line1')).rows[0].id
+await assert.rejects(entry('payment',400000,'over'),/allocation exceeds balance/)
+await check(['100005','10001','90004','review'])
+await entry('reversal',100005,'reverse',first)
+await entry('payment',500000,'line2')
+assert.equal((await entry('payment',500000,'line2')).rows.length,0)
+await check(['500000','50000','450000','awaiting_bank'])
+await entry('bank_fee',50000,'fee')
+await entry('bank_net',450000,'net')
+await check(['500000','50000','450000','matched_mock'])
+assert.equal((await db.query("select id from postings group by id having count(*)<>2 or sum(case when side='debit' then fils else -fils end)<>0")).rows.length,0)
+await assert.rejects(entry('payment',1,'line2'),/conflicting replay/)
+await assert.rejects(db.exec('truncate ledger'),/append only/)
+await assert.rejects(db.exec('delete from ledger'),/append only/)
+await assert.rejects(db.exec('update ledger set fils=1'),/append only/)
+await db.exec('set role authenticated')
+for(const n of [1,2,3,4,5,6,7,8]){
+ await db.exec('set test.subject='+id(n))
+ assert.equal((await db.query('select * from owner_statement')).rows.length,[1,3,6].includes(n)?1:0)
+ await assert.rejects(entry('payment',1,'blocked'),{code:'42501'})
+}
+console.log('Ledger: partial, rounding, reversal, duplicate payment, bank confirmation and RLS PASS')
+await db.exec('reset role')
+await db.exec(readFileSync(new URL('./007_reviews.sql',import.meta.url),'utf8'))
+await db.exec(`insert into ledger(contract_id,version,due_on,kind,fils,source_ref)
+ values(${id(21)},1,'2020-01-01','charge',500000,'MOCK-overdue')`)
+const advance=n=>db.exec(`insert into case_steps(contract_id,version,step) values(${id(21)},1,${n})`)
+await assert.rejects(advance(2),/invalid transition/)
+for(let n=1;n<=4;n++)await advance(n)
+await assert.rejects(advance(5),{code:'23514'})
+await assert.rejects(advance(6),/invalid transition/)
+const hold=()=>db.exec(`insert into deduction_reviews values(${id(21)},1,'2027-01-01','pending')`)
+await hold()
+await assert.rejects(hold(),{code:'23505'})
+console.log('Overdue review, step order, missing lawsuit approval and duplicate hold PASS')
+await db.close()

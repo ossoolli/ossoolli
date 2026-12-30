@@ -87,7 +87,7 @@ function Workspace({role,record}:{role:string,record:RecordView}){
  '/tenants':'مستأجر تجريبي '+lease.tenant_id+' · لا عمولة على المستأجر',
  '/operations/smart-lease':'مسودة '+lease.id+' · الوحدة '+lease.unit_id+' · تحتاج مراجعة المحامية',
  '/finance/invoices':'قيمة إيجار افتراضية '+lease.rent_amount+' دينار · لا نسبة افتراضية',
- '/collections':'القبض والتفويض والخصم مسودات متعارضة تحتاج اعتماداً. لا تحويل أموال.',
+ '/collections':'البنك المرخّص وحده يستلم ويخصم ويودع بعد التعاقد والاعتماد. تسجّل أصولي الالتزامات وتطابق الدفعات وتصدر الكشوفات. لا ربط مصرفي فعلي.',
  '/legal/ops':'الحماية القانونية والعقود والخصوصية ومدد الاحتفاظ تتطلب مراجعة المحامية. لا رفع فعلي.',
  '/insurance':'بحث التعويض عند الموافقة على رفع دعوى إخلاء ومطالبة مشروط بالوثيقة الموقعة غير المفحوصة. لا نفاذ ولا ضمان لموعد.',
  '/tech':'تشغيل محلي دون اتصال بخدمات خارجية.',
@@ -99,6 +99,15 @@ function Workspace({role,record}:{role:string,record:RecordView}){
  <nav>{allowed.map(p=><a key={p} aria-current={p===path?'page':undefined} href={'#'+p}>{routes[p]}</a>)}</nav>
  <main>{!allowed.includes(path)?<section>المسار غير متاح لهذا الدور</section>:path==='/'?<Welcome start={role}/>:
  <section><h1>{routes[path]}</h1><p>{info[path]}</p>
+ {record.statements&&['/dashboard','/collections','/audit/reports','/portal/ledger'].includes(path)&&<section>
+ <h2>كشف المطابقة التجريبي · بالفلس</h2>
+ {!record.statements.length&&<p>لم تُسجّل استحقاقات لهذا العقد.</p>}
+ {record.statements.map(s=><article key={s.due_on+'-'+s.version}>
+ <h3>{s.due_on} · نسخة العقد {s.version}</h3>
+ <p>المستحق {s.due_fils} · المطابق {s.paid_fils}</p>
+ <p>عمولة المالك المتوقعة {s.fee_fils??'غير محددة'} · الصافي المتوقع {s.expected_net_fils??'غير محدد'}</p>
+ <p>{s.state==='matched_mock'?'مطابقة اصطناعية فقط':s.state==='awaiting_bank'?'بانتظار تأكيد البنك':'تحتاج مراجعة'}</p>
+ </article>)}</section>}
  {path==='/policies'&&<Policies/>}
  {path==='/users/profile'&&<Profile role={role} unit={record.unit} links={allowed.map(p=>routes[p])}/>}
  {path==='/auth/register'&&<Register/>}

@@ -71,7 +71,12 @@ export async function handle(request,env,send=fetch){
     const id=referral?await request.text():path.slice('/api/records/'.length)
     const row=list.find(item=>item.id===id)
     if(!row)return json(null,403)
-    if(!referral)return json(row)
+    if(!referral){
+       if(!['owner','admin','finance'].includes(kind))return json(row)
+       const statement=await remote('/rest/v1/preview_statements?contract_id=eq.'+encodeURIComponent(row.id)+'&order=due_on.desc')
+       if(!statement.ok)return json(null,503)
+       return json({...row,statements:await statement.json()})
+    }
     const result=await remote('/rest/v1/preview_referrals',{method:'POST',body:JSON.stringify({property_id:row.unit})})
     return result.ok?json({saved:true},201):json(null,result.status===409?409:503)
  }
