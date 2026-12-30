@@ -10,6 +10,7 @@ const a=await open(),b=await open()
 try{
  assert.equal((await a.query('show data_directory')).rows[0].data_directory,root)
  await a.query(`create role anon;create role authenticated;create schema auth; create table auth.users(id uuid primary key);
+ create table auth.sessions(id uuid,user_id uuid,not_after timestamptz);create function auth.jwt() returns jsonb language sql as $$select null::jsonb$$;
  create function auth.uid() returns uuid language sql as $$select null::uuid$$;
  create schema storage;create table storage.objects(bucket_id text,name text);create table storage.buckets(id text primary key,name text,public boolean);`)
  for(const name of fs.readdirSync('database').filter(n=>/^\d+.*sql$/.test(n)).sort())await a.query(fs.readFileSync('database/'+name,'utf8'))

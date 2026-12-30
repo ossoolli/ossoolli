@@ -271,4 +271,45 @@ await db.exec('set test.subject='+id(1))
 assert.equal((await db.query('select * from public.tenant_receipts('+id(21)+')')).rows.length,0)
 await db.exec('reset role')
 console.log('Mixed closed/open split, atomic undo, retry and scoped tenant receipts PASS')
+await db.exec(`
+ create table auth.sessions(id uuid primary key,user_id uuid,not_after timestamptz);
+ create function auth.jwt() returns jsonb language sql stable as $$
+ select jsonb_build_object('session_id',current_setting('test.session',true)) $$;
+ insert into auth.sessions values(${id(80)},${id(2)},now()+interval '5 minutes');
+`)
+await db.exec(readFileSync(new URL('./014_sessions.sql',import.meta.url),'utf8'))
+await db.exec('set role authenticated;set test.subject='+id(2)+';set test.session='+id(80))
+const accountsVisible=async()=> (await db.query('select * from preview_accounts')).rows.length
+assert.equal(await accountsVisible(),1)
+assert.equal((await db.query('select * from public.tenant_receipts('+id(21)+')')).rows.length,5)
+await db.exec('set test.subject='+id(1))
+assert.equal(await accountsVisible(),0)
+await db.exec("reset role;update auth.sessions set not_after=now()-interval '1 second';set role authenticated;set test.subject="+id(2))
+assert.equal(await accountsVisible(),0)
+await db.exec('reset role;delete from auth.sessions;set role authenticated')
+assert.equal(await accountsVisible(),0)
+await assert.rejects(db.query('select * from public.tenant_receipts('+id(21)+')'),{code:'42501'})
+await assert.rejects(submit(99),{code:'42501'})
+console.log('Session binding, expiry, revoked reads and writes PASS')
+await db.exec('reset role')
+await db.exec(readFileSync(new URL('./015_empty.sql',import.meta.url),'utf8'))
+await db.exec(`
+ insert into accounting_periods values(${id(21)},'2020-04-01');
+ insert into period_closures(contract_id,version,period) values(${id(21)},1,'2020-04-01'),(${id(21)},1,'2020-03-01');
+ insert into auth.sessions values(${id(80)},${id(2)},null),(${id(81)},${id(1)},null);
+`)
+assert.deepEqual((await db.query("select expected_net::text net from issued_statements where period in ('2020-03-01','2020-04-01') order by period")).rows,[{net:'-4'},{net:'0'}])
+await assert.rejects(db.exec(`insert into approvals values(${id(82)},${id(21)},1,'mandate',now(),${id(2)})`),/INVALID_APPROVER/)
+await db.exec('set role authenticated')
+const decision=async(kind,ok=true)=> (await db.query("select public.preview_decision("+id(21)+",1,$1,'sandbox-1',$2) ref",[kind,ok])).rows[0].ref
+await assert.rejects(decision('mandate'),{code:'42501'})
+await assert.rejects(decision('credit',false),{code:'42501'})
+const credit=await decision('credit')
+assert.equal(await decision('credit'),credit)
+await db.exec('set test.subject='+id(1)+';set test.session='+id(81))
+await assert.rejects(decision('credit'),{code:'42501'})
+assert.notEqual(await decision('mandate'),credit)
+await db.exec('reset role')
+assert.equal((await db.query('select * from decision_log')).rows.length,2)
+console.log('Zero rent month, adjustment-only statement and scoped decisions PASS')
 await db.close()

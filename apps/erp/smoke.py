@@ -85,6 +85,20 @@ with sync_playwright() as pw:
         assert page.evaluate('document.documentElement.scrollWidth<=innerWidth')
         page.locator('.shortcuts a').first.click()
         page.locator('main h1').wait_for()
+        if user.startswith('tenant-'):
+            page.goto(url+'portal#/tenants')
+            page.get_by_text('إيصالات مطابقة الإيجار التجريبية',exact=True).wait_for()
+            if user=='tenant-a':
+                page.get_by_text('P-24',exact=True).wait_for()
+                page.get_by_text('A-11',exact=True).wait_for()
+                assert page.get_by_text('250000',exact=True).count()==2
+                assert page.evaluate('document.documentElement.scrollWidth<=innerWidth')
+                if os.environ.get('CAPTURE_RECEIPT'):
+                    page.get_by_text('إيصالات مطابقة الإيجار التجريبية',exact=True).locator('..').screenshot(path=os.environ['CAPTURE_RECEIPT'])
+            else:
+                page.get_by_text('لا توجد دفعات مطابقة.',exact=True).wait_for()
+                assert 'P-24' not in page.locator('body').inner_text()
+            print(user,'receipt UI PASS')
         page.goto(url+'portal#/auth/register')
         if user=='admin':
             page.locator('article select').select_option(label='المستأجر')

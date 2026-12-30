@@ -90,7 +90,7 @@ function Workspace({role,record}:{role:string,record:RecordView}){
  '/finance/invoices':'قيمة إيجار افتراضية '+lease.rent_amount+' دينار · لا نسبة افتراضية',
  '/collections':'البنك المرخّص وحده يستلم ويخصم ويودع بعد التعاقد والاعتماد. تسجّل أصولي الالتزامات وتطابق الدفعات وتصدر الكشوفات. لا ربط مصرفي فعلي.',
  '/legal/ops':'الحماية القانونية والعقود والخصوصية ومدد الاحتفاظ تتطلب مراجعة المحامية. لا رفع فعلي.',
- '/insurance':'بحث التعويض عند الموافقة على رفع دعوى إخلاء ومطالبة مشروط بالوثيقة الموقعة غير المفحوصة. لا نفاذ ولا ضمان لموعد.',
+ '/insurance':'التأمين قيد الدراسة وغير متاح للاشتراك حالياً. لا وعود بالتعويض قبل اعتماد الشروط والوثيقة.',
  '/tech':'تشغيل محلي دون اتصال بخدمات خارجية.',
  '/security':'يتحقق الخادم من حساب الاختبار ونطاقه محلياً. يلزم التحقق من الهوية وعزل الصفوف قبل الربط.',
  '/hq':'سجل المراجعة · كل السياسات مسودات غير نافذة. الحزم الأصلية محفوظة في المقر.'
@@ -105,7 +105,7 @@ function Workspace({role,record}:{role:string,record:RecordView}){
  {!record.tenantReceipts.length&&<p>لا توجد دفعات مطابقة.</p>}
  {record.tenantReceipts.map(s=><article key={s.receipt_id}>
  <h3>إيصال <bdi>{s.receipt_id}</bdi></h3>
- <p>استحقاق {s.due_on} · تاريخ القيمة {s.value_date} · {s.amount_fils} فلس</p>
+ <p>استحقاق <bdi>{s.due_on}</bdi><br/>تاريخ القيمة <bdi>{s.value_date}</bdi><br/>المبلغ <bdi>{s.amount_fils}</bdi> فلس</p>
  </article>)}</section>}
  {record.statements&&['/dashboard','/collections','/audit/reports','/portal/ledger'].includes(path)&&<section>
  <h2>كشف المطابقة التجريبي · بالفلس</h2>

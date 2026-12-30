@@ -78,7 +78,14 @@ def server(passwords,port=0):
             if self.path.startswith('/api/records/'):
                 key=self.path.removeprefix('/api/records/')
                 if key not in records or scope and key!=scope: return self.respond(403)
-                return self.respond(200,records[key])
+                data=dict(records[key])
+                # Synthetic snapshot of rolled-back staging receipt rows.
+                if user.startswith('tenant-'):
+                    data['tenantReceipts']=[
+                        dict(due_on='2020-02-01',receipt_id='P-24',value_date='2020-01-20',amount_fils='250000'),
+                        dict(due_on='2020-01-01',receipt_id='A-11',value_date='2020-01-20',amount_fils='250000')
+                    ] if key=='A' else []
+                return self.respond(200,data)
             if self.path=='/api/policies':
                 if user not in ('admin','legal'): return self.respond(403)
                 return self.respond(200,drafts)
