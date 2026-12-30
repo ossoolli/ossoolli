@@ -3,7 +3,7 @@
 set -euo pipefail
 umask 077
 : "${CHROMIUM:?Choose the installed Chromium executable}"
-b=$PWD/node_modules/@embedded-postgres/linux-x64/native/bin
+b=${PG_BINDIR:-$PWD/node_modules/@embedded-postgres/linux-x64/native/bin}
 export LD_LIBRARY_PATH="$b/../lib"
 export PGPASSWORD=$(openssl rand -hex 32) PGUSER=$(id -un) PGDATABASE=postgres PGHOST=127.0.0.1
 d=$(mktemp -d)
