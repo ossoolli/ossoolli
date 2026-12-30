@@ -65,7 +65,7 @@ export async function publicIntake(request, env, send = fetch) {
   if (!ip || !env.LEAD_LIMIT || !env.LEAD_JWT || !env.PUBLISHABLE_KEY ||
       !/^https:\/\/[a-z0-9]+\.supabase\.co$/.test(env.SUPABASE_URL)) return json(null,503)
   try {
-    if (!(await env.LEAD_LIMIT.limit({key:ip})).success) return json(null,429)
+    if ((await env.LEAD_LIMIT.limit({key:ip})).success !== true) return json(null,429)
   } catch { return json(null,503) }
   const origin = request.headers.get('Origin') || ''
   const allowed = String(env.ALLOWED_ORIGINS || '')
@@ -118,7 +118,7 @@ export async function publicIntake(request, env, send = fetch) {
     return json(null, 422)
   }
 
-  if (typeof body.phone !== 'string' || body.phone.length > 28 || !/^[\p{L}\p{M} '’-]+$/u.test(body.name)) return json(null,422)
+  if (typeof body.phone !== 'string' || body.phone.length > 28 || !/^[A-Za-zء-غف-يً-ْآأإؤئ ّ'’-]+$/u.test(body.name) || !/[A-Za-zء-غف-ي]/u.test(body.name)) return json(null,422)
   const phone = normalizePhone(body.phone)
   const need = body.need ?? ''
   if (!phone || !PHONE_RE.test(phone) || !NEED_OK.has(need)) return json(null,422)

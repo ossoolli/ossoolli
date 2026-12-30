@@ -40,3 +40,23 @@ test('RPC response must be a confirmed UUID, never reflect upstream errors',asyn
  }
  assert.equal((await submit()).status,503)
 })
+test('no fail-open on limiter outage, challenge timeout, malformed response or rejection',async()=>{
+ let calls=0
+ for(const limit of [()=>{throw Error()},()=>null,()=>({success:false})]){
+   const r=await submit({},()=>calls++,{LEAD_LIMIT:{limit}})
+   assert.ok([429,503].includes(r.status))
+ }
+ assert.equal(calls,0)
+ for(const [answer,status] of [[()=>{throw Error('timeout')},503],[()=>new Response('bad'),422],[()=>new Response(null,{status:502}),422]]){
+   let n=0
+   const r=await submit({},(url,init)=>{
+     n++
+     assert.equal(url,'https://challenges.cloudflare.com/turnstile/v0/siteverify')
+     assert.equal(init.redirect,'error')
+     assert.ok(init.signal)
+     return answer()
+   })
+   assert.equal(n,1)
+   assert.equal(r.status,status)
+ }
+})

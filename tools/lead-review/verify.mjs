@@ -24,6 +24,15 @@ try{
  const submit=(key,name='تجربة')=>publicIntake(new Request(origin+'/api/leads',{method:'POST',headers:{origin,'content-type':'application/json','CF-Connecting-IP':'192.0.2.1'},body:JSON.stringify({name,key,phone:'0700000000',notice:'public-v1',consent:true,turnstileToken:crypto.randomUUID()})}),
  {SUPABASE_URL:'https://mock.supabase.co',LEAD_JWT:jwt('lead_submit'),PUBLISHABLE_KEY:'mock',ALLOWED_ORIGINS:origin,TURNSTILE_SECRET:'mock',LEAD_LIMIT:{limit:()=>({success:true})}},
  (url,init)=>url.includes('turnstile')?Response.json({success:true,hostname:'review.invalid',action:'lead'}):fetch(base+new URL(url).pathname.slice(8),init))
+ const direct={p_key:crypto.randomUUID(),p_name:'تجربة',p_phone:'+962700000000',p_need:null,p_consent:true,p_notice:'public-v1'}
+ for(const patch of [{p_key:null},{p_key:direct.p_key.replaceAll('-','')},{p_key:'00000000-0000-1000-8000-000000000000'},
+    {p_name:'<x>'},{p_name:'٧٧'},{p_name:'  '},{p_name:'--'},{p_need:'invalid'},{p_notice:null},{p_phone:'0700000000'},{p_consent:null}]){
+   const r=await fetch(base+'/rpc/submit_public_lead',{method:'POST',headers:{Authorization:'Bearer '+jwt('lead_submit'),
+    'Content-Type':'application/json'},body:JSON.stringify({...direct,...patch})})
+   assert.equal(r.status,400)
+   assert.equal((await r.json()).code,'22023')
+ }
+ console.log('Direct PostgREST malformed key, notice, consent and fields PASS')
  const key=crypto.randomUUID()
  const results=await Promise.all(Array.from({length:8},()=>submit(key)))
  assert.ok(results.every(r=>r.status===201),results.map(x=>x.status).join(','))
