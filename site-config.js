@@ -1,6 +1,6 @@
 /* إعدادات عامة فقط؛ لا تضع هنا مفاتيح سرية أو service_role. */
 window.OSOOLLI_CONFIG = {
   lawyerPartners: [],
-  supabase: { url: '', anonKey: '' },
+  intake: false,
   analytics: { provider: '', id: '' }
 };

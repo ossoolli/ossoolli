@@ -49,19 +49,33 @@
 
   }
 
+  // Only fixed event labels may cross the optional analytics boundary.
+  const events = new Set([
+    'owner_path', 'yield_open', 'form_start', 'draft_ready',
+    'draft_whatsapp_click', 'whatsapp_click', 'lead_success'
+  ]);
+
   function track(eventName) {
     const analytics = config.analytics || {};
-    if (!analytics.provider || !analytics.id) return;
+    if (!analytics.provider || !analytics.id || !events.has(eventName)) return;
     const provider = String(analytics.provider).toLowerCase();
-    if (provider === 'plausible' && typeof window.plausible === 'function') {
-      window.plausible(eventName);
-    } else if (provider === 'goatcounter' && window.goatcounter && typeof window.goatcounter.count === 'function') {
-      window.goatcounter.count({ path: `${location.pathname}#${eventName}`, title: eventName, event: true });
+    try {
+      let result;
+      if (provider === 'plausible' && typeof window.plausible === 'function') {
+        result = window.plausible(eventName);
+      } else if (provider === 'goatcounter') {
+        // An arbitrary URL (including a missing page) may contain private text.
+        result = window.goatcounter?.count?.({ path: '/events/' + eventName, title: eventName, event: true });
+      }
+      result?.catch?.(() => {});
+    } catch {
+      // Analytics failures must never change the outcome of a lead submission.
     }
   }
   window.ossoolliTrack = track;
 
   function initAnalytics() {
+    if (document.querySelector('link[rel="canonical"]')?.href.endsWith('/404.html')) return;
     const analytics = config.analytics || {};
     if (!analytics.provider || !analytics.id) return;
     const provider = String(analytics.provider).toLowerCase();
@@ -118,7 +132,7 @@
     const form = document.getElementById('contact-form');
     if (!form) return;
     const button = document.getElementById('form-submit');
-    if (button) button.disabled = false;
+
     const status = document.getElementById('form-status');
     const fallback = document.getElementById('whatsapp-fallback');
     const kind = form.elements.namedItem('request-kind');
@@ -131,7 +145,7 @@
     };
     kind?.addEventListener('input', syncCall);
     window.addEventListener('pageshow', syncCall);
-    form.addEventListener('reset', () => queueMicrotask(syncCall));
+
     syncCall();
     const chooseTopic = topic => {
       if (!kind || !topic || !Array.from(kind.options).some(option => option.value === topic)) return;
@@ -145,16 +159,38 @@
 
     let submitting = false;
     let revision = 0;
-    let lastAttempt = 0;
+    let requestKey;
     let startTracked = false;
-
-    form.addEventListener('focusin', () => {
-      if (!startTracked) { startTracked = true; track('form_start'); }
-    }, { once: true });
+    const consent = form.elements.namedItem('privacy-consent');
+    const syncButton = () => { button.disabled = submitting || !consent.checked; };
+    const clearDraft = () => {
+      fallback.hidden = true;
+      fallback.removeAttribute('href');
+    };
+    const enabled = config.intake === true && typeof window.freshLeadChallenge === 'function';
+    if (enabled) {
+      button.textContent = 'حفظ طلب التواصل';
+      document.getElementById('contact-mode').textContent = 'يُحفظ الاسم والهاتف ونوع الطلب فقط. التفاصيل الإضافية مخصصة لخيار واتساب اليدوي.';
+    }
+    syncButton();
+    form.addEventListener('input', event => {
+      if (!startTracked && event.isTrusted && event.target.name !== 'website') {
+        startTracked = true;
+        track('form_start');
+      }
+    });
+    form.addEventListener('reset', () => {
+      revision++;
+      requestKey = null;
+      startTracked = false;
+      clearDraft();
+      if (!submitting) setStatus(status, '');
+      queueMicrotask(() => { syncCall(); syncButton(); });
+    });
 
     const getFormData = () => {
       const data = new FormData(form);
-      const params = new URLSearchParams(window.location.search);
+
       return {
         name: String(data.get('name') || '').trim(),
         phone: String(data.get('phone') || '').trim(),
@@ -166,9 +202,6 @@
           String(data.get('notes') || '').trim()
         ].filter(Boolean).join(' — '),
         privacy_consent: data.get('privacy-consent') === 'on',
-        utm_source: params.get('utm_source') || '',
-        utm_medium: params.get('utm_medium') || '',
-        utm_campaign: params.get('utm_campaign') || ''
       };
     };
 
@@ -185,6 +218,7 @@
       setStatus(status, message);
       if (fallback) {
         fallback.href = url;
+        fallback.target = "_blank"; fallback.rel = "noopener noreferrer";
         fallback.hidden = false;
       }
       fallback?.focus();
@@ -193,7 +227,7 @@
 
     form.addEventListener('submit', async event => {
       event.preventDefault();
-      if (submitting || Date.now() - lastAttempt < 5000) {
+      if (submitting) {
         setStatus(status, 'يرجى الانتظار لحظات قبل إعادة المحاولة.', 'error');
         return;
       }
@@ -221,68 +255,57 @@
       }
       setFieldError('phone', '');
       if (data.units && (!/^[0-9]+$/.test(data.units) || !Number.isSafeInteger(Number(data.units)) || Number(data.units) < 1)) {
+        const unitsField = form.elements.namedItem('units');
         setFieldError('units', 'أدخل عددًا صحيحًا أكبر من صفر، مثل ٣، أو اترك الحقل فارغًا.');
-        form.elements.namedItem('units').focus();
+        unitsField.reportValidity();
+        unitsField.focus();
+        setStatus(status, 'أدخل عددًا صحيحًا أكبر من صفر، مثل ٣، أو اترك الحقل فارغًا.', 'error');
         return;
       }
       setFieldError('units', '');
       if (!data.privacy_consent) {
         setFieldError('privacy-consent', 'للمتابعة، حدّد مربع الموافقة بعد الاطلاع على سياسة الخصوصية.');
+        consentField.reportValidity();
         consentField.focus();
+        setStatus(status, 'للمتابعة، حدّد مربع الموافقة بعد الاطلاع على سياسة الخصوصية.', 'error');
         return;
       }
       if (!form.reportValidity()) return;
 
-      const now = Date.now();
-      lastAttempt = now;
-      submitting = true;
-      const sentRevision = revision;
-      if (button) button.disabled = true;
-      if (fallback) fallback.hidden = true;
-      setStatus(status, 'جارٍ تجهيز طلبك…');
-
-      const supabase = config.supabase || {};
-      const configured = typeof supabase.url === 'string' && /^https:\/\//.test(supabase.url) &&
-        typeof supabase.anonKey === 'string' && supabase.anonKey.length > 20 &&
-        !/YOUR_URL|YOUR_KEY|placeholder/i.test(`${supabase.url} ${supabase.anonKey}`);
-
-      if (!configured) {
+      clearDraft();
+      if (!enabled) {
         showFallback(data);
-        submitting = false;
-        if (button) button.disabled = false;
         return;
       }
-
+      const sentRevision = revision;
+      const need = ['apartment','building','commercial','call'].includes(kind.value) ? kind.value : kind.value ? 'other' : '';
+      submitting = true;
+      syncButton();
+      setStatus(status, 'جارٍ التحقق من الطلب…');
       try {
-        const endpoint = `${supabase.url.replace(/\/$/, '')}/rest/v1/leads`;
-        const payload = {
-          name: data.name,
-          phone: data.phone,
-          units: data.units || null,
-          location: data.location || null,
-          notes: data.notes || null,
-          privacy_consent: data.privacy_consent,
-          utm_source: data.utm_source || null,
-          utm_medium: data.utm_medium || null,
-          utm_campaign: data.utm_campaign || null
-        };
-        const response = await fetch(endpoint, {
-          method: 'POST',
-          headers: {
-            apikey: supabase.anonKey,
-            Authorization: `Bearer ${supabase.anonKey}`,
-            'Content-Type': 'application/json',
-            Prefer: 'return=minimal'
-          },
-          body: JSON.stringify(payload)
+        requestKey ||= crypto.randomUUID();
+        const turnstileToken = await window.freshLeadChallenge('lead');
+        if (sentRevision !== revision || !consent.checked) {
+          setStatus(status, 'تغيّرت البيانات قبل الإرسال. لم يُرسل الطلب.');
+          return;
+        }
+        if (!turnstileToken) throw new Error();
+        const response = await fetch('/api/leads', {
+          method: 'POST', credentials: 'omit', cache: 'no-store', redirect: 'error',
+          signal: AbortSignal.timeout(15000),
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ key:requestKey, name:data.name, phone:data.phone, need,
+            website:'', consent:data.privacy_consent, notice:'public-v1', turnstileToken })
         });
-        if (!response.ok) throw new Error(`Lead insert failed (${response.status})`);
+        if (response.status !== 201) throw new Error();
+        const { reference } = await response.json();
+        if (typeof reference !== 'string' || !/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i.test(reference)) throw new Error();
         if (sentRevision !== revision) {
-          setStatus(status, 'حُفظ الطلب السابق. لم تُرسل التعديلات الجديدة.');
+          setStatus(status, 'حُفظ الطلب السابق. لم تُرسل التعديلات الجديدة. المرجع ' + reference);
           track('lead_success');
           return;
         }
-        setStatus(status, 'تم حفظ طلبك بنجاح، وسنتواصل معك.', 'success');
+        setStatus(status, 'تم حفظ طلبك بنجاح. المرجع ' + reference, 'success');
         form.reset();
         setFieldError('name', '');
         setFieldError('phone', '');
@@ -293,14 +316,16 @@
         else setStatus(status, 'لم يتأكد حفظ الطلب السابق. راجع التعديلات قبل المحاولة مجددًا.', 'error');
       } finally {
         submitting = false;
-        if (button) button.disabled = false;
+        syncButton();
       }
     });
 
     form.querySelectorAll('input,textarea,select').forEach(field => {
       field.addEventListener('input', () => {
         revision += 1;
-        if (fallback) { fallback.hidden = true; fallback.removeAttribute('href'); }
+        clearDraft();
+        if (['name','phone','request-kind'].includes(field.name)) requestKey = null;
+        syncButton();
         if (!submitting) setStatus(status, '');
         if (field.id === 'name' || field.id === 'phone' || field.id === 'units' || field.id === 'privacy-consent') setFieldError(field.id, '');
         else field.setCustomValidity('');

@@ -202,11 +202,11 @@
 <div><noscript>لتجهيز الطلب فعّل جافاسكربت أو استخدم رابط واتساب المباشر.</noscript>
 <form method="post" class="surface-card contact-form" id="contact-form" novalidate>
             <div class="form-grid">
-              <div class="form-field"><label for="name">الاسم الكامل <span aria-hidden="true">*</span></label><input id="name" name="name" type="text" autocomplete="name" maxlength="100" required aria-describedby="name-error"><span class="field-error" id="name-error"></span>
+              <div class="form-field"><label for="name">الاسم الكامل <span aria-hidden="true">*</span></label><input id="name" name="name" type="text" autocomplete="name" maxlength="100" required aria-describedby="name-error"><span class="field-error" id="name-error" aria-live="polite"></span>
 </div>
-              <div class="form-field"><label for="phone">رقم الهاتف الأردني <span aria-hidden="true">*</span></label><input id="phone" name="phone" type="tel" inputmode="tel" autocomplete="tel" dir="ltr" maxlength="20" required aria-describedby="phone-help phone-error"><small id="phone-help">اكتب الرقم بإحدى الصيغتين <bdi dir="ltr">07XXXXXXXX</bdi> أو <bdi dir="ltr">+9627XXXXXXXX</bdi></small><span class="field-error" id="phone-error"></span>
+              <div class="form-field"><label for="phone">رقم الهاتف الأردني <span aria-hidden="true">*</span></label><input id="phone" name="phone" type="tel" inputmode="tel" autocomplete="tel" dir="ltr" maxlength="20" required aria-describedby="phone-help phone-error"><small id="phone-help">اكتب الرقم بإحدى الصيغتين <bdi dir="ltr">07XXXXXXXX</bdi> أو <bdi dir="ltr">+9627XXXXXXXX</bdi></small><span class="field-error" id="phone-error" aria-live="polite"></span>
 </div>
-              <div class="form-field"><label for="units">عدد الوحدات (اختياري)</label><input id="units" name="units" type="text" inputmode="numeric" aria-describedby="units-error"><span class="field-error" id="units-error"></span>
+              <div class="form-field"><label for="units">عدد الوحدات (اختياري)</label><input id="units" name="units" type="text" inputmode="numeric" aria-describedby="units-error"><span class="field-error" id="units-error" aria-live="polite"></span>
 </div>
               <div class="form-field"><label for="location">موقع العقار (اختياري)</label><input id="location" name="location" type="text" maxlength="120" autocomplete="off" aria-describedby="location-help"><small id="location-help">يكفي اسم المحافظة، مثل «الطفيلة». يمكنك إضافة المدينة أو الحي دون عنوان تفصيلي.</small>
 </div>
@@ -240,9 +240,10 @@
                 <label class="form-consent"><input id="privacy-consent" name="privacy-consent" type="checkbox" required aria-describedby="privacy-consent-error"><span>أوافق على استخدام البيانات التي أدخلتها للتواصل بشأن طلبي، وأقرّ باطلاعي على <a class="button-link" href="legal.html#privacy" target="_blank" rel="noopener noreferrer">سياسة الخصوصية (تفتح في تبويب جديد)</a>.</span></label>
                 <span class="field-error" id="privacy-consent-error" aria-live="polite"></span>
               </div>
-              <button class="button button-primary form-submit" id="form-submit" type="submit" disabled>تجهيز طلب الإدارة</button>
+              <p id="contact-mode">تجهيز الطلب محلي فقط. لا يُرسل شيء تلقائيًا. راجع التفاصيل قبل فتح واتساب.</p>
+              <button aria-describedby="contact-mode" class="button button-primary form-submit" id="form-submit" type="submit" disabled>تجهيز طلب الإدارة</button>
               <p class="form-status" id="form-status" aria-live="polite" aria-atomic="true"></p>
-              <a class="button button-whatsapp form-fallback" id="whatsapp-fallback" href="https://wa.me/962780719787" target="_blank" rel="noopener noreferrer" hidden>فتح واتساب لإرسال التفاصيل</a>
+              <a class="button button-whatsapp form-fallback" id="whatsapp-fallback" hidden>فتح واتساب لإرسال التفاصيل</a>
             </div>
           </form>
 </div>
