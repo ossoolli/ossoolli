@@ -1,0 +1,47 @@
+name: Site checks
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [feature/pro-redesign]
+
+permissions:
+  contents: read
+
+jobs:
+  static-checks:
+    name: HTML, links and size budgets
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4.4.0
+      - name: Set up Node.js
+        uses: actions/setup-node@v4.4.0
+        with:
+          node-version: 22
+      - name: Set up Python
+        uses: actions/setup-python@v5.6.0
+        with:
+          python-version: "3.x"
+      - name: Check JavaScript syntax
+        run: node --check script.js
+      - name: Validate HTML
+        run: npx --yes html-validate@10.5.0 index.html about.html legal.html lawyers.html partners.html login.html 404.html
+      - name: Check internal links, anchors, SEO and CSP hashes
+        run: python3 tools/check-links.py
+      - name: Check transfer-size budgets
+        run: python3 tools/check-budgets.py
+
+  lighthouse:
+    name: Lighthouse CI (mobile)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4.4.0
+      - name: Set up Node.js
+        uses: actions/setup-node@v4.4.0
+        with:
+          node-version: 22
+      - name: Collect and assert Lighthouse results
+        run: npx --yes @lhci/cli@0.14.0 autorun --config=.lighthouserc.json

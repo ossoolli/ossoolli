@@ -13,6 +13,10 @@ def classify(i,f):
         data=Path(dest).read_bytes()
         blob=hashlib.sha1(b'blob '+str(len(data)).encode()+b'\0'+data).hexdigest()
         if blob==f['sha']: return 'exact',dest
+    if i==0 and p=='.github/workflows/checks.yml':
+        data=Path('docs/integration/original-checks.yml.txt').read_bytes()
+        assert hashlib.sha1(b'blob '+str(len(data)).encode()+b'\0'+data).hexdigest()==f['sha']
+        return 'adapted','integration checks; original in docs/integration/original-checks.yml.txt'
     if i==0: raise ValueError('Website changed')
     if i==2:
         if p=='manifest.json': return 'adapted','docs/hq/counts.json (aggregates only)'

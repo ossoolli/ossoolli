@@ -4,7 +4,7 @@ on:
   pull_request:
     branches: [main]
   push:
-    branches: [feature/pro-redesign]
+    branches: [feature/pro-redesign, integration/unified-platform]
 
 permissions:
   contents: read
@@ -45,3 +45,56 @@ jobs:
           node-version: 22
       - name: Collect and assert Lighthouse results
         run: npx --yes @lhci/cli@0.14.0 autorun --config=.lighthouserc.json
+
+  unified-preview:
+    if: github.ref == 'refs/heads/integration/unified-platform'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4.4.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4.4.0
+        with:
+          node-version: 24
+      - uses: actions/setup-python@v5.6.0
+        with:
+          python-version: '3.12'
+      - run: python3 docs/integration/dispositions.py
+      - working-directory: apps/erp
+        run: |
+          npm ci --ignore-scripts
+          npm run build
+          python3 -m pip install playwright==1.58.0
+          python3 -m playwright install --with-deps chromium --only-shell
+          python3 -B smoke.py
+          node --test edge/test.mjs
+          npm install --ignore-scripts --no-save --package-lock=false @electric-sql/pglite@0.6.4
+          node database/test.mjs
+          npx --yes wrangler@4.54.0 deploy --dry-run
+
+  deploy-protected-preview:
+    needs: [static-checks, lighthouse, unified-preview]
+    if: github.ref == 'refs/heads/integration/unified-platform' && vars.ENABLE_ISOLATED_PREVIEW == 'approved'
+    runs-on: ubuntu-latest
+    environment: isolated-preview
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4.4.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4.4.0
+        with:
+          node-version: 24
+      - working-directory: apps/erp
+        run: npm ci --ignore-scripts && npm run build
+      - working-directory: apps/erp
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.PREVIEW_CF_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.PREVIEW_CF_API_TOKEN }}
+          WRANGLER_SEND_METRICS: 'false'
+        run: |
+          test -n "$CLOUDFLARE_ACCOUNT_ID"
+          test -n "$CLOUDFLARE_API_TOKEN"
+          npx --yes wrangler@4.54.0 deploy --keep-vars

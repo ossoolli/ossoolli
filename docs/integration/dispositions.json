@@ -3,7 +3,7 @@
 ["ossoolli/ossoolli", 2, "exact", ".gemini/settings.json"],
 ["ossoolli/ossoolli", 3, "exact", ".geminiignore"],
 ["ossoolli/ossoolli", 4, "exact", ".github/workflows/actions.lock"],
-["ossoolli/ossoolli", 5, "exact", ".github/workflows/checks.yml"],
+["ossoolli/ossoolli", 5, "adapted", "integration checks; original in docs/integration/original-checks.yml.txt"],
 ["ossoolli/ossoolli", 6, "exact", ".gitignore"],
 ["ossoolli/ossoolli", 7, "exact", ".htmlvalidate.json"],
 ["ossoolli/ossoolli", 8, "exact", ".lighthouserc.json"],
