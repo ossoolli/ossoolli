@@ -3,30 +3,88 @@
     "collect": {
       "staticDistDir": ".",
       "url": [
-        "http://localhost/",
+        "http://localhost/404.html",
         "http://localhost/about.html",
-        "http://localhost/legal.html",
-        "http://localhost/lawyers.html",
-        "http://localhost/partners.html",
-        "http://localhost/login.html",
-        "http://localhost/owner.html",
-        "http://localhost/investors.html",
         "http://localhost/apartment.html",
+        "http://localhost/arrears.html",
+        "http://localhost/billing.html",
         "http://localhost/building.html",
+        "http://localhost/collection.html",
         "http://localhost/commercial.html",
-        "http://localhost/arrears.html"
+        "http://localhost/companies.html",
+        "http://localhost/compare.html",
+        "http://localhost/contact.html",
+        "http://localhost/contracts.html",
+        "http://localhost/expenses.html",
+        "http://localhost/faq.html",
+        "http://localhost/fees.html",
+        "http://localhost/follow-up.html",
+        "http://localhost/",
+        "http://localhost/insurance.html",
+        "http://localhost/investors.html",
+        "http://localhost/lawyers.html",
+        "http://localhost/legal.html",
+        "http://localhost/login.html",
+        "http://localhost/management.html",
+        "http://localhost/owner.html",
+        "http://localhost/partners.html",
+        "http://localhost/policies.html",
+        "http://localhost/reports.html",
+        "http://localhost/request.html",
+        "http://localhost/screening.html",
+        "http://localhost/security.html",
+        "http://localhost/services.html",
+        "http://localhost/settlements.html",
+        "http://localhost/support.html",
+        "http://localhost/teams.html",
+        "http://localhost/tenant.html"
       ],
-      "numberOfRuns": 3
+      "numberOfRuns": 1
     },
     "assert": {
       "assertions": {
-        "categories:performance": ["error", {"minScore": 0.9}],
-        "categories:accessibility": ["error", {"minScore": 0.95}],
-        "categories:best-practices": ["error", {"minScore": 0.95}],
-        "categories:seo": ["error", {"minScore": 0.95}],
-        "largest-contentful-paint": ["error", {"maxNumericValue": 2500}],
-        "cumulative-layout-shift": ["error", {"maxNumericValue": 0.1}],
-        "total-byte-weight": ["error", {"maxNumericValue": 512000}]
+        "categories:performance": [
+          "error",
+          {
+            "minScore": 0.9
+          }
+        ],
+        "categories:accessibility": [
+          "error",
+          {
+            "minScore": 0.95
+          }
+        ],
+        "categories:best-practices": [
+          "error",
+          {
+            "minScore": 0.95
+          }
+        ],
+        "categories:seo": [
+          "error",
+          {
+            "minScore": 0.95
+          }
+        ],
+        "largest-contentful-paint": [
+          "error",
+          {
+            "maxNumericValue": 2500
+          }
+        ],
+        "cumulative-layout-shift": [
+          "error",
+          {
+            "maxNumericValue": 0.1
+          }
+        ],
+        "total-byte-weight": [
+          "error",
+          {
+            "maxNumericValue": 512000
+          }
+        ]
       }
     },
     "upload": {

@@ -8,7 +8,7 @@ from html.parser import HTMLParser
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-PAGES = ["index.html", "about.html", "legal.html", "lawyers.html", "partners.html", "login.html", "404.html", "owner.html", "investors.html", "apartment.html", "building.html", "commercial.html", "arrears.html"]
+PAGES = ['404.html', 'about.html', 'apartment.html', 'arrears.html', 'billing.html', 'building.html', 'collection.html', 'commercial.html', 'companies.html', 'compare.html', 'contact.html', 'contracts.html', 'expenses.html', 'faq.html', 'fees.html', 'follow-up.html', 'index.html', 'insurance.html', 'investors.html', 'lawyers.html', 'legal.html', 'login.html', 'management.html', 'owner.html', 'partners.html', 'policies.html', 'reports.html', 'request.html', 'screening.html', 'security.html', 'services.html', 'settlements.html', 'support.html', 'teams.html', 'tenant.html']
 MAX_PAGE_KIB = 150
 MAX_IMAGE_KIB = 120
 MAX_FONTS_KIB = 150

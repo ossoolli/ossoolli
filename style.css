@@ -192,3 +192,45 @@ footer{font-size:17px}
 .service-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,19rem),1fr));gap:1rem;margin-block:2rem}
 .service-grid article{padding:1.5rem;border:1px solid #718b924d;border-block-start:4px solid #258574;border-radius:1rem}
 .service-grid p{margin-block:1rem;line-height:1.9}
+
+/* Institutional navigation */
+#primary-nav details{position:relative;padding:0;border:0}
+#primary-nav summary{font-weight:700;cursor:pointer;padding:12px 0;color:var(--ink)}
+#primary-nav summary:before{content:"⌄";margin-right:8px}
+#primary-nav details[open] summary:before{content:"−"}
+#primary-nav details>div{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));position:absolute;top:100%;right:-40px;width:min(490px,90vw);background:var(--paper);box-shadow:0 16px 45px #09233721;border:1px solid var(--edge);padding:12px;border-radius:14px;max-height:70vh;overflow:auto}
+#primary-nav details:nth-child(n+2)>div{right:auto;left:-55px}
+#primary-nav details a{padding:10px;font-size:16px;line-height:1.5}
+#primary-nav details a:hover,#primary-nav details a:focus-visible{background:var(--tint)}
+#primary-nav>a{color:var(--ink);font-weight:700;border-bottom:2px solid var(--brass)}
+.front{background:linear-gradient(270deg,#092937 5%,#0a3444ed 38%,#102f4152 92%),url(assets/amman.webp) center 45%/cover;color:#fff}
+.front .wrap>div{max-width:650px;padding:clamp(38px,6vw,88px) 0}
+.front h1{font-size:clamp(32px,4.3vw,62px);line-height:1.45;color:white;margin:14px 0}
+.front p,.front a{color:#fff}
+.front p:first-child{color:#ffdf99;font-weight:bold}
+.front .btn{background:#ffe0a5;color:#132f41}
+.promise{color:var(--soft);padding:24px 0;border-bottom:1px solid var(--edge);margin-bottom:32px}
+.directory{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin-block:20px 56px}
+.directory a{background:var(--paper);color:var(--ink);font:700 19px/1.6 Cairo,sans-serif;text-decoration:none;border:1px solid var(--edge);border-radius:14px;padding:24px;display:flex;justify-content:space-between;align-items:center;gap:10px}
+.directory a:after{content:"←";color:var(--brass)}
+.directory a:hover{border-color:var(--brass)}
+.trail{font-size:15px;color:var(--soft);padding-block:20px}
+.opening{padding:28px 0;border-bottom:1px solid var(--edge)}
+.opening h1{font-size:clamp(29px,4vw,48px);line-height:1.5;margin-bottom:16px}
+.opening p,.reading p{max-width:750px}
+.reading{padding-block:15px 30px}
+.reading h2{font-size:25px;margin:28px 0 10px}
+.next-page{padding:28px 0;border-top:1px solid var(--edge)}
+@media(max-width:1100px){#primary-nav{gap:12px}#primary-nav summary,#primary-nav>a{font-size:15px}.top{gap:12px}}
+@media(max-width:950px){
+#primary-nav details>div,#primary-nav details:nth-child(n+2)>div{position:static;box-shadow:none;width:100%;max-height:none;grid-template-columns:1fr;border:0;background:var(--tint)}
+#primary-nav{grid-template-columns:minmax(0,1fr)}
+#primary-nav summary,#primary-nav>a{font-size:17px}
+.directory{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media(max-width:580px){
+.directory{grid-template-columns:1fr;gap:10px}.directory a{padding:14px}
+.front{background:linear-gradient(260deg,#0a3342f7,#11384cc9),url(assets/amman.webp) center/cover}
+.top .btn{display:inline-flex;padding:9px;font-size:13px}.top{gap:6px}.top .logo{font-size:21px}.logo svg{width:30px}
+.front .actions{display:flex;flex-wrap:wrap;gap:16px}.front .btn{padding:12px}
+}

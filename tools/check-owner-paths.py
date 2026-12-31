@@ -50,23 +50,23 @@ def main():
         graph = json.loads(re.search(r'<script type="application/ld\+json">(.*?)</script>', page.source).group(1))
         require(any(node.get("@type") == "WebPage" and node.get("url") == page.canonical[0]
                     for node in graph["@graph"]), name + " structured URL")
-        calls = [urlsplit(link) for link in page.links if link.endswith("#contact")]
-        require(slug in home.options and any(link.path == "index.html" and
+        calls = [urlsplit(link) for link in page.links if "request.html?" in link]
+        require(slug in Page("request.html").options and any(link.path == "request.html" and
                 parse_qs(link.query).get("topic") == [slug] for link in calls), name + " topic")
-    require("index.html#payment-example" in guide.links, "statement link")
-    require('id="statement-title"' in home.source, "owner statement")
-    require('id="rent-protection"' in home.source and "لا تدفع الإيجار" in home.source,
+    require("follow-up.html" in guide.links, "statement link")
+    require('id="payment-example"' in Page("follow-up.html").source, "owner statement")
+    require('id="rent-protection"' in Page("follow-up.html").source and "لا تدفع الإيجار" in Page("follow-up.html").source,
             "legacy rent link and payment limits")
-    coverage = home.source.split('id="what-we-cover"', 1)[-1].split("</section>", 1)[0]
+    coverage = Page("expenses.html").source.split('id="what-we-cover"', 1)[-1].split("</section>", 1)[0]
     require("سقف مالي" in coverage and "اتفاق مستقل" in coverage, "scope near fee claim")
     for page in (home, Page("about.html"), Page("arrears.html")):
         require(not any(term in page.source for term in ("تأمين تعثّر", "التأمين على التعثّر",
                                                          "خيار التأمين", "صرف التعويض")),
                 "unapproved rent insurance")
     require("هذه المسودة" not in Page("legal.html").source, "public draft text")
-    require('id="property-value"' not in home.source.split('<form', 1)[1].split('</form>', 1)[0],
+    require('id="property-value"' not in Page('request.html').source.split('<form', 1)[1].split('</form>', 1)[0],
             "asset value must stay outside the lead form")
-    require("/index.html#contact" in Page("404.html").links, "404 recovery")
+    require("/request.html" in Page("404.html").links, "404 recovery")
     print("OK: owner routes, topics, canonical URLs, contact controls and 404 recovery.")
 
 

@@ -394,3 +394,27 @@
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init, { once: true });
   else init();
 })();
+
+// Preserve previously distributed links without retaining duplicate sections.
+(() => {
+ const legacy = {"the-problem": "services", "what-we-offer": "services", "how-it-works": "services", "late-rent": "follow-up", "payment-example": "follow-up", "payment-title": "follow-up", "rent-protection": "follow-up", "what-we-cover": "expenses", "pricing": "fees", "estimate": "teams", "compare": "compare", "faq": "faq", "contact": "request", "contact-form": "request", "statement-title": "reports"};
+ const fragment=location.hash.slice(1);
+ if (/\/(index\.html)?$/.test(location.pathname) && Object.hasOwn(legacy,fragment)) {
+   const topic=new URLSearchParams(location.search).get('topic');
+   location.replace(legacy[fragment]+'.html'+(fragment==='contact'&&['apartment','building','commercial','arrears','call','scope'].includes(topic)?'?topic='+topic:''));
+ }
+ const nav=document.getElementById('primary-nav');
+ if(!nav)return;
+ const menus=[...nav.querySelectorAll('details')];
+ function close(except){for(const d of menus)if(d!==except)d.open=false;}
+ for(const d of menus)d.addEventListener('toggle',()=>{if(d.open)close(d);});
+ document.addEventListener('click',e=>{if(!nav.contains(e.target))close();});
+ document.addEventListener('focusin',e=>{if(!nav.contains(e.target))close();});
+ document.addEventListener('keydown',e=>{
+   if(e.key!=='Escape')return;
+   const opened=menus.find(d=>d.open);
+   close();
+   if(matchMedia('(max-width:950px)').matches)document.getElementById('menu-toggle').focus();
+   else opened?.querySelector('summary').focus();
+ });
+})();
