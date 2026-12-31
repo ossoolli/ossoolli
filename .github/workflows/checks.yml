@@ -30,7 +30,7 @@ jobs:
           node --check site-config.js
           node --check estimate.js
       - name: Validate HTML
-        run: npx --yes html-validate@10.5.0 index.html about.html legal.html lawyers.html partners.html login.html 404.html owner.html investors.html apartment.html building.html commercial.html arrears.html
+        run: npx --yes html-validate@10.5.0 $(ls *.html | grep -v '^google')
       - name: Check internal links, anchors, SEO and CSP hashes
         run: python3 tools/check-links.py
       - name: Check owner journey paths

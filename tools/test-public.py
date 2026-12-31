@@ -5,7 +5,7 @@ import os, shutil, json
 ref='00000000-0000-4000-8000-000000000001'
 with sync_playwright() as pw:
     browser=pw.chromium.launch(executable_path=os.getenv('CHROMIUM') or shutil.which('chromium'))
-    for width in (375,1440):
+    for width in (320,375,1440):
         page=browser.new_page(viewport={'width':width,'height':900})
         page.set_default_timeout(4000)
         calls,errors=[],[]
@@ -38,9 +38,21 @@ with sync_playwright() as pw:
                 assert tour.evaluate('(a)=>a.getBoundingClientRect().right<=innerWidth && a.getBoundingClientRect().left>=0')
             if p.name=='legal.html':
                 assert 'ولا يحفظه حاليًا' in page.inner_text('#privacy')
+            assert not page.locator('#primary-nav a[href*="#"]').count()
+            assert page.locator('#contact-form').count()==int(p.name=='request.html')
+        page.goto('https://site.invalid/index.html')
+        if width<950: page.click('#menu-toggle')
+        menu=page.locator('#primary-nav summary').first
+        menu.focus()
+        page.keyboard.press('Enter')
+        page.locator('#primary-nav a[href="screening.html"]').click()
+        assert page.url.endswith('/screening.html')
+        page.goto('https://site.invalid/index.html?topic=building#contact')
+        page.wait_for_url('**/request.html?topic=building')
+        assert page.input_value('#request-kind')=='building'
         for mode in ('empty','offline',400,500,200,202,'invalid','edit','withdraw',201):
             calls.clear()
-            page.goto('https://site.invalid/index.html')
+            page.goto('https://site.invalid/request.html')
             page.fill('#name','تجربة اصطناعية')
             page.fill('#phone','0700000000')
             assert page.is_disabled('#form-submit')
