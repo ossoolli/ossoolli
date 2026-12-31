@@ -33,9 +33,7 @@ with sync_playwright() as pw:
             assert page.evaluate('document.documentElement.scrollWidth<=innerWidth'),p
             assert page.locator('meta[name=referrer]').count(),p
             if p.name=='login.html':
-                tour=page.get_by_role('link',name='جولة تجريبية – بيانات توضيحية، ليست حسابًا حقيقيًا')
-                assert tour.is_visible() and tour.get_attribute('href')=='https://ossoolli-tour.blondesquirrel512.chatgpt.site'
-                assert tour.evaluate('(a)=>a.getBoundingClientRect().right<=innerWidth && a.getBoundingClientRect().left>=0')
+                assert "chatgpt" not in page.content()
             if p.name=='legal.html':
                 assert 'ولا يحفظه حاليًا' in page.inner_text('#privacy')
             assert not page.locator('#primary-nav a[href*="#"]').count()
