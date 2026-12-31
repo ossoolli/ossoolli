@@ -47,6 +47,11 @@ for(const i of [0,6]){
  await c.query('insert into ossoolli_preview.contracts values($1,$2,$3,$4,500,$5)',[lease,w,users[i].uid,users[i+1].uid,p])
  users[i].lease=lease
 }
+if(process.env.INVITE_TEST==="1"){
+ await c.query(readFileSync("../../apps/invite/local-only.sql","utf8"))
+ await (await import("./invite-test.mjs")).pilot(users,send,c)
+ await c.end()
+}else{
 for(const [i,u] of users.entries()){
  const res=await u.login()
  assert.equal(res.status,303,u.kind)
@@ -76,3 +81,4 @@ assert.ok([401,403].includes((await api(u.email,'/api/me',oldCookie)).status))
 assert.equal((await api(u.email,'/activate','',{password:id(),type:'recovery',token_hash:r.hashed_token})).status,401)
 console.log('PASS recovery')
 await c.end()
+}

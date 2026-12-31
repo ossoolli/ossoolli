@@ -22,6 +22,7 @@ export PGPASSFILE=/dev/null
 "$b/pg_ctl" -D "$REVIEW_DATA" -l "$d/test.log" -o "-k '' -h 127.0.0.1 -p 56431 -c log_min_error_statement=panic -c log_parameter_max_length_on_error=0" start
 export PGPORT=56431
 export GOTRUE_DB_DRIVER=postgres GOTRUE_DB_NAMESPACE=auth GOTRUE_DB_DATABASE_URL="postgres://$PGUSER:$PGPASSWORD@127.0.0.1:$PGPORT/postgres?sslmode=disable&search_path=auth"
+if [[ ${INVITE_TEST:-} == 1 ]]; then export GOTRUE_MFA_TOTP_ENROLL_ENABLED=true GOTRUE_MFA_TOTP_VERIFY_ENABLED=true GOTRUE_RATE_LIMIT_TOKEN_VERIFICATIONS=200; fi
 export GOTRUE_API_HOST=127.0.0.1 GOTRUE_API_PORT=56432 API_EXTERNAL_URL=http://127.0.0.1:56432 GOTRUE_SITE_URL=http://127.0.0.1:56432
 export GOTRUE_JWT_SECRET=$(openssl rand -hex 40) GOTRUE_JWT_AUD=authenticated GOTRUE_JWT_DEFAULT_GROUP_NAME=authenticated GOTRUE_DISABLE_SIGNUP=true GOTRUE_EXTERNAL_EMAIL_ENABLED=true GOTRUE_DB_MIGRATIONS_PATH="$AUTH_DIR/migrations"
 node --input-type=module -e 'import pg from "pg";const c=new pg.Client();await c.connect();await c.query("create role postgres;create role authenticator;create schema auth;create role authenticated;create role anon;create role service_role;create role supabase_auth_admin");await c.end()'
