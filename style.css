@@ -234,3 +234,4 @@ footer{font-size:17px}
 .top .btn{display:inline-flex;padding:9px;font-size:13px}.top{gap:6px}.top .logo{font-size:21px}.logo svg{width:30px}
 .front .actions{display:flex;flex-wrap:wrap;gap:16px}.front .btn{padding:12px}
 }
+.diagram{display:block;width:100%;max-width:48rem;height:auto;margin:1.5rem auto}
