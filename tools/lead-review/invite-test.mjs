@@ -2,7 +2,7 @@ import {run} from '../../apps/invite/worker.mjs'
 import {createHmac} from 'node:crypto'
 import assert from 'node:assert/strict'
 export async function pilot(users,send,c){
- const list=users.filter(u=>u.kind!=='desk'),origin='https://invite.invalid'
+ const list=users,origin='https://invite.invalid'
  const auth=async(path,body,token)=>{
    const r=await send('https://local.supabase.co/auth/v1'+path,{method:'POST',headers:{'Content-Type':'application/json',...(token?{Authorization:'Bearer '+token}:{})},body:JSON.stringify(body)})
    const data=r.status===204?{}:await r.json()
@@ -28,8 +28,9 @@ export async function pilot(users,send,c){
    u.secret=f.totp.secret
    const verified=await auth(p+'/verify',{challenge_id:challenge.id,code:otp(u.secret)},t)
    await auth('/logout?scope=local',{},verified.access_token)
-   invites.push({id:u.uid,email,role:u.kind,factor:f.id,scope:['owner','tenant'].includes(u.kind)?i>=5?'B':'A':null,until:new Date(Date.now()+120000).toISOString()})
+   invites.push({id:u.uid,email,role:u.kind,factor:f.id,scope:['owner','tenant'].includes(u.kind)?i>=6?'B':'A':null,until:new Date(Date.now()+120000).toISOString()})
  }
+ for(const a of invites)await c.query("insert into ossoolli_preview.pilot_invites(actor,factor,role_name,workspace,scope,expires_at) values($1,$2,$3,(select workspace_id from ossoolli_preview.membership where user_id=$1),$4,$5)",[a.id,a.factor,a.role,a.scope,a.until])
  env.INVITES=JSON.stringify(invites)
  assert.equal((await go('/session','',{},'https://other.invalid')).status,403)
  assert.equal((await go('/session','',{},origin,{IP:{limit:async()=>({success:false})}})).status,429)
@@ -45,6 +46,21 @@ export async function pilot(users,send,c){
    }
    await auth('/logout?scope=local',{},t)
    const data={email,password,otp:otp(u.secret)}
+   if(u.kind==='desk'){
+     const token=(await auth('/token?grant_type=password',{email,password})).access_token
+     const rpc=t=>send('https://local.supabase.co/rest/v1/rpc/desk_requests',{method:'POST',headers:{Authorization:'Bearer '+t,'Content-Type':'application/json'},body:'{}'})
+     assert.equal((await rpc(token)).status,403)
+     const path='/factors/'+invites[i].factor
+     const challenge=await auth(path+'/challenge',{},token)
+     const verified=await auth(path+'/verify',{challenge_id:challenge.id,code:data.otp},token)
+     const t2=verified.access_token
+     assert.equal((await rpc(t2)).status,200)
+     await c.query("update ossoolli_public.desk_members set active=false where actor=$1",[u.uid])
+     assert.equal((await rpc(t2)).status,403)
+     await auth('/logout?scope=local',{},t2)
+     console.log("PASS desk MFA RPC and deactivation")
+     return
+   }
    assert.equal((await go('/session','',{...data,role:'admin'})).status,401)
    const r=await go('/session','',data)
    assert.equal(r.status,303,u.kind+' MFA '+r.status)
@@ -52,10 +68,12 @@ export async function pilot(users,send,c){
    const view=await go('/portal',cookie)
    assert.equal(view.status,200)
    const page=await view.text()
-   assert.ok(page.includes(list[i>=5?5:0].lease)&&!page.includes(list[i>=5?0:5].lease))
+   assert.ok(page.includes(list[i>=6?6:0].lease)&&!page.includes(list[i>=6?0:6].lease))
    const wrong={...invites[i],role:u.kind==='admin'?'owner':'admin'}
    assert.equal((await go('/portal',cookie,null,origin,{INVITES:JSON.stringify([wrong])})).status,401)
    assert.equal((await go('/portal',cookie,null,origin,{INVITES:'[]'})).status,401)
+   await c.query("update ossoolli_preview.pilot_invites set expires_at=now() where actor=$1",[u.uid])
+   assert.equal((await go('/portal',cookie)).status,401)
    assert.equal((await go('/logout',cookie,{})).status,200)
    assert.equal((await go('/portal',cookie)).status,401)
    console.log('PASS isolated TOTP, AAL1 rejection, cross workspace, revoked invite, logout',u.kind)
