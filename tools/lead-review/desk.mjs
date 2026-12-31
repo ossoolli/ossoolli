@@ -58,6 +58,16 @@ export async function checkDesk(db,browser,jwt,base,reference){
   await page.goto(origin+'/desk')
   const button=page.locator('#queue button')
   await button.waitFor()
+  if(process.env.CAPTURE){
+    for(const width of [1440,375]){
+      await page.setViewportSize({width,height:900})
+      await page.screenshot({path:process.env.CAPTURE+'/staff-'+width+'.png',fullPage:true})
+    }
+  }
+  await page.fill('#find','unmatched')
+  assert.equal(await button.isVisible(),false)
+  await page.fill('#find',reference.slice(-4))
+  await button.waitFor()
   assert.ok((await button.innerText()).includes(reference.slice(-8)))
   assert.equal(await page.locator('#contact').innerText(),'')
   await button.click()

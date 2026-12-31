@@ -83,6 +83,17 @@ with sync_playwright() as pw:
         page.goto(url+'portal#/starter')
         page.get_by_text('بوابة '+role,exact=True).wait_for()
         assert page.evaluate('document.documentElement.scrollWidth<=innerWidth')
+        if os.getenv("CAPTURE"):
+            for size in (375,1440):
+                page.set_viewport_size(dict(width=size,height=900))
+                page.screenshot(path=f"{os.environ['CAPTURE']}/{user}-{size}.png",full_page=True)
+            page.set_viewport_size(dict(width=360,height=820))
+        page.locator('.board tbody button').first.click()
+        page.locator('.rowDetail button').click()
+        page.locator('.filters input').fill('NO_MATCH_TEST')
+        assert page.locator('.board tbody button').count()==0
+        page.locator('.filters input').fill('')
+        page.locator('.board thead button').click()
         page.locator('.shortcuts a').first.click()
         page.locator('main h1').wait_for()
         if user.startswith('tenant-'):

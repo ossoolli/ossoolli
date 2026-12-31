@@ -56,6 +56,10 @@ export async function handle(request,env,send=fetch){
     for(const [key,value] of Object.entries(secure))result.headers.set(key,value)
     return result
  }
+ if(path==='/login'&&env.REVIEW_DESK==='synthetic-only'){
+   const page=await serve('/login.html')
+   return new Response((await page.text()).replace('</main>','<a class="button" href="/desk">موظف الاستقبال · التكليفات</a></main>'),{headers:{...secure,'Content-Type':'text/html; charset=utf-8'}})
+ }
  if(pages.has(path))return serve(pages.get(path))
  const denied=()=>path==='/portal'?new Response(login,{headers:{...secure,'Content-Type':'text/html; charset=utf-8'}}):json(null,401)
  if(!auth && path==='/desk' && request.method==='GET')

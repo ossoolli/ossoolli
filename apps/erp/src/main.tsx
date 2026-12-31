@@ -9,9 +9,11 @@ import type {Contract,Owner} from './types/ossoolli'
 import IconHome from './components/Icon/IconHome'
 
 import './theme.css'
+import {Board} from './Board'
+import './board.css'
 
 const routes:Record<string,string>={
- '/':'الرئيسية','/users/profile':'حسابي','/auth/register':'الدعوات','/dashboard':'الإدارة','/owners':'المالك','/properties':'العقار',
+ '/':'ملخص الحساب','/tickets':'تذاكر الدعم','/mandates':'التفويضات','/notices':'الإشعارات','/teams':'الفريق والصلاحيات','/users/profile':'حسابي','/auth/register':'الدعوات','/dashboard':'الإدارة','/owners':'المالك','/properties':'العقار',
  '/operations/smart-lease':'العقد','/tenants':'المستأجر','/finance/invoices':'المالية',
  '/collections':'التحصيل','/legal/ops':'القانون','/insurance':'التأمين',
  '/portal/ledger':'المحاسبة','/portal/dms':'المستندات','/portal/approvals':'الموافقات','/tech':'التقنية','/security':'الأمن',
@@ -19,10 +21,10 @@ const routes:Record<string,string>={
 }
 const roles:Record<string,string[]>={
  'الإدارة':Object.keys(routes),
- 'المالك':['/portal/approvals','/portal/dms','/','/owners','/properties','/operations/smart-lease','/portal/ledger'],
- 'المستأجر':['/portal/dms','/','/tenants','/operations/smart-lease'],
+ 'المالك':['/','/tickets','/notices','/insurance','/portal/approvals','/portal/dms','/owners','/properties','/operations/smart-lease','/portal/ledger'],
+ 'المستأجر':['/','/tickets','/notices','/portal/dms','/tenants','/operations/smart-lease'],
  'المالية':['/','/finance/invoices','/collections','/portal/ledger'],
- 'القانون':['/','/legal/ops','/insurance','/policies']
+ 'القانون':['/','/mandates','/legal/ops','/insurance','/policies']
 }
 const steps=[
  ['/owners','تسجيل طلب إدارة تجريبي'],
@@ -43,10 +45,10 @@ function App(){
    get<RecordView>('records/'+selected).then(r=>{if(active)load(r)}).catch(()=>{if(active)fail(true)})
    return ()=>{active=false}
  },[selected])
- if(error)return <p>تعذر فتح الحساب المحلي. شغّل خادم المعاينة المحمي.</p>
+ if(error)return <section role="alert">تعذّر التحقق من الحساب أو صلاحية الجلسة. <a href="/login">العودة للدخول</a></section>
  if(session&&!session.keys.length)return <>{session.intake&&<RequestForm/>}<p>لا توجد عقود مرتبطة بهذا الحساب حتى الآن.</p></>
- if(!session||!record)return <p>تحميل الحساب…</p>
- return <>{session.intake&&<RequestForm/>}{session.keys.length>1&&<label>ملف الاختبار <select value={selected} onChange={e=>{load(undefined);select(e.target.value)}}>
+ if(!session||!record)return <p role="status">تحميل الحساب…</p>
+ return <>{session.intake&&<details><summary>طلب تواصل تجريبي</summary><RequestForm/></details>}{session.keys.length>1&&<label>ملف الاختبار <select value={selected} onChange={e=>{load(undefined);select(e.target.value)}}>
  {session.keys.map(k=><option key={k}>{k}</option>)}</select></label>}
  {session.role==='المالك'&&record.referral!==undefined&&<Referral key={selected} record={record}/>}
  <Workspace key={selected} role={session.role} record={record}/></>
@@ -83,6 +85,10 @@ function Workspace({role,record}:{role:string,record:RecordView}){
  const allowed=Array.from(new Set([...roles[role],'/users/profile']))
  const next=steps[stage]
  const info:Record<string,string>={
+ '/tickets':'لا توجد خدمة تذاكر متصلة بهذا الحساب. لا تُدخل معلومات شخصية.',
+ '/notices':'لا يوجد مصدر إشعارات متصل. لا يتم إرسال رسائل.',
+ '/mandates':'لا يوجد مصدر تفويضات معتمد. مراجعة القضية لا تمنح وكالة.',
+ '/teams':'دليل صلاحيات العرض. عضويات الفريق تُدار على الخادم ولا يمكن تعديلها من هنا.',
  '/owners':owner.full_name+' · '+owner.id,
  '/properties':'وحدة صناعية للاختبار '+lease.unit_id,
  '/tenants':'مستأجر تجريبي '+lease.tenant_id+' · لا عمولة على المستأجر',
@@ -95,10 +101,10 @@ function Workspace({role,record}:{role:string,record:RecordView}){
  '/security':'يتحقق الخادم من حساب الاختبار ونطاقه محلياً. يلزم التحقق من الهوية وعزل الصفوف قبل الربط.',
  '/hq':'سجل المراجعة · كل السياسات مسودات غير نافذة. الحزم الأصلية محفوظة في المقر.'
  }
- return <><header><strong><IconHome/> أصولي · بيانات صناعية فقط</strong>
- <a href="/">الموقع العام</a><span>حساب الاختبار · {role}</span></header>
+ return <div className="frame"><header><strong><IconHome/> أصولي</strong>
+ <a href="/">الموقع العام</a><span>حساب الاختبار · {role}</span><a href="#/users/profile">إدارة الجلسة</a></header>
  <nav>{allowed.map(p=><a key={p} aria-current={p===path?'page':undefined} href={'#'+p}>{routes[p]}</a>)}</nav>
- <main>{!allowed.includes(path)?<section>المسار غير متاح لهذا الدور</section>:path==='/'?<Welcome start={role}/>:
+ <main>{!allowed.includes(path)?<section>المسار غير متاح لهذا الدور</section>:path==='/'?<><Board role={role} record={record}/><Welcome start={role}/></>:
  <section><h1>{routes[path]}</h1><p>{info[path]}</p>
  {record.tenantReceipts&&path==='/tenants'&&<section><h2>إيصالات مطابقة الإيجار التجريبية</h2>
  <p>تظهر الدفعات المطابقة السارية فقط. لا يمثّل الإيصال إثبات تحويل مصرفي.</p>
@@ -123,6 +129,7 @@ function Workspace({role,record}:{role:string,record:RecordView}){
  <h3>تسوية {a.settlement_period} عن استحقاق {a.origin_period}</h3>
  <p>فرق المحصّل {a.receipt_delta_fils} · فرق العمولة {a.fee_delta_fils} · فرق الصافي {a.net_delta_fils}</p>
  </article>)}</section>}
+ {path==='/teams'&&Object.entries(roles).map(([name,links])=><details key={name}><summary>{name} · {links.length}</summary>{links.map(x=>routes[x]).join('، ')}</details>)}
  {path==='/policies'&&<Policies/>}
  {path==='/users/profile'&&<Profile role={role} unit={record.unit} links={allowed.map(p=>routes[p])}/>}
  {path==='/auth/register'&&<Register/>}
@@ -137,7 +144,7 @@ function Workspace({role,record}:{role:string,record:RecordView}){
  {role==='الإدارة'&&([...steps.map(s=>s[0]),'/dashboard'].includes(path))&&
  <article aria-live="polite">{!next?'انتهت المحاكاة دون أي إجراء فعلي':next[0]===path?
  <button disabled={stage===1&&!ready} onClick={()=>set(stage+1)}>{next[1]}</button>:<a href={'#'+next[0]}>التالي · {routes[next[0]]}</a>}</article>}
- </section>}</main></>
+ </section>}</main></div>
 }
 if('BroadcastChannel' in window){
  const sessions=new BroadcastChannel('preview-session')

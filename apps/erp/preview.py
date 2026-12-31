@@ -79,6 +79,11 @@ def server(passwords,port=0):
                 key=self.path.removeprefix('/api/records/')
                 if key not in records or scope and key!=scope: return self.respond(403)
                 data=dict(records[key])
+                if role in ('المالك','الإدارة','المالية'):
+                    due=data['rent']*1000
+                    paid=due if key=='B' else due//2
+                    data['statements']=[dict(version=1,due_on='2026-03-01',due_fils=str(due),paid_fils=str(paid),
+                        fee_fils=None,expected_net_fils=None,mock_confirmed_fee_fils='0',mock_confirmed_net_fils='0',state='matched_mock' if paid==due else 'review')]
                 # Synthetic snapshot of rolled-back staging receipt rows.
                 if user.startswith('tenant-'):
                     data['tenantReceipts']=[

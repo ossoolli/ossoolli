@@ -45,6 +45,8 @@ async function load(reference){
         const date=new Date(row.accepted_at).toLocaleDateString('ar-JO',{timeZone:'Asia/Amman'});
         item.append(line('تاريخ الاستقبال · '+date),button);
         el('queue').append(item);
+        item.dataset.suffix=row.reference.slice(-8);
+        applyFilter();
       }
     }
   }catch{
@@ -66,3 +68,9 @@ el('exit').onclick=async()=>{
 addEventListener('pagehide',clearDesk);
 document.addEventListener('visibilitychange',()=>{if(document.hidden)clearDesk();else load();});
 load();
+
+function applyFilter(){
+  const term=el('find').value.trim().toLowerCase();
+  for(const item of el('queue').children)item.hidden=!item.dataset.suffix.includes(term);
+}
+el('find').oninput=()=>{hide();applyFilter()};
