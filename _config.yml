@@ -5,3 +5,5 @@ exclude:
   - README.md
   - docs
   - tools
+  - Osoolli-Investor.pdf
+  - Osoolli-Owner.pdf
