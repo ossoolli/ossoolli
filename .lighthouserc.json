@@ -8,7 +8,13 @@
         "http://localhost/legal.html",
         "http://localhost/lawyers.html",
         "http://localhost/partners.html",
-        "http://localhost/login.html"
+        "http://localhost/login.html",
+        "http://localhost/owner.html",
+        "http://localhost/investors.html",
+        "http://localhost/apartment.html",
+        "http://localhost/building.html",
+        "http://localhost/commercial.html",
+        "http://localhost/arrears.html"
       ],
       "numberOfRuns": 3
     },

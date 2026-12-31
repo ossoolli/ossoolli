@@ -96,6 +96,8 @@ def main() -> int:
             errors.append(f"{name}: expected one canonical link")
         if parser.duplicate_ids:
             errors.append(f"{name}: duplicate id(s): {', '.join(parser.duplicate_ids)}")
+        if parser.meta.get("referrer") != ["no-referrer"]:
+            errors.append(f"{name}: expected meta referrer=no-referrer")
         csp_values = parser.meta.get("content-security-policy", [])
         if len(csp_values) != 1:
             errors.append(f"{name}: expected one CSP meta policy")

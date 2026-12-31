@@ -1,41 +1,70 @@
-"""Run from repository root with Python Playwright and system Chromium. No network."""
+"""Loopback-free browser tests. All routing is synthetic and local."""
 from pathlib import Path
-from playwright.sync_api import sync_playwright
-import shutil, os
-
+from playwright.sync_api import sync_playwright, expect
+import os, shutil, json
+ref='00000000-0000-4000-8000-000000000001'
 with sync_playwright() as pw:
-    browser = pw.chromium.launch(executable_path=os.getenv('CHROMIUM') or shutil.which('chromium'))
-    for width in (375, 1440):
-        page = browser.new_page(viewport={'width':width,'height':900})
-        for mode in ('empty','offline',400,500,201):
-            requests = []
-            def intercept(route):
-                url = route.request.url
-                if url.startswith('https://site.invalid/'):
-                    path = Path(url.split('/',3)[3].split('?')[0]).resolve()
-                    if path.name == 'site-config.js' and mode != 'empty':
-                        return route.fulfill(content_type='application/javascript',body="window.OSOOLLI_CONFIG={supabase:{url:'https://mock.supabase.co',anonKey:'synthetic-test-configuration'}}")
-                    if path.is_relative_to(Path.cwd()) and path.is_file():
-                        return route.fulfill(path=path)
-                if url == 'https://mock.supabase.co/rest/v1/leads':
-                    requests.append(route.request.method)
-                    if mode != 'offline':
-                        return route.fulfill(status=mode,headers={'Access-Control-Allow-Origin':'*'})
-                route.abort()
-            page.route('**/*',intercept)
+    browser=pw.chromium.launch(executable_path=os.getenv('CHROMIUM') or shutil.which('chromium'))
+    for width in (375,1440):
+        page=browser.new_page(viewport={'width':width,'height':900})
+        page.set_default_timeout(4000)
+        calls,errors=[],[]
+        page.on('pageerror',lambda e:errors.append(str(e)))
+        mode='empty'
+        def intercept(route):
+            url=route.request.url
+            if url.startswith('https://site.invalid/'):
+                path=Path(url.split('/',3)[3].split('?')[0]).resolve()
+                if path.name=='site-config.js' and mode!='empty':
+                    return route.fulfill(content_type='application/javascript',body="window.OSOOLLI_CONFIG={intake:true};window.freshLeadChallenge=async()=>crypto.randomUUID()")
+                if url.endswith('/api/leads'):
+                    calls.append(route.request.post_data_json)
+                    if mode=='offline': return route.abort()
+                    if mode=='edit': page.fill('#name','اسم معدل')
+                    if mode=='withdraw': page.uncheck('#privacy-consent')
+                    code=mode if isinstance(mode,int) else 201
+                    return route.fulfill(status=code,json={'reference':'invalid' if mode=='invalid' else ref})
+                if path.is_relative_to(Path.cwd()) and path.is_file(): return route.fulfill(path=path)
+            route.abort()
+        page.route('**/*',intercept)
+        for p in sorted(Path('.').glob('*.html')):
+            if p.name.startswith('google'):continue
+            page.goto('https://site.invalid/'+p.name)
+            assert page.evaluate('document.documentElement.scrollWidth<=innerWidth'),p
+            assert page.locator('meta[name=referrer]').count(),p
+            if p.name=='login.html':
+                tour=page.get_by_role('link',name='جولة تجريبية – بيانات توضيحية، ليست حسابًا حقيقيًا')
+                assert tour.is_visible() and tour.get_attribute('href')=='https://ossoolli-tour.blondesquirrel512.chatgpt.site'
+                assert tour.evaluate('(a)=>a.getBoundingClientRect().right<=innerWidth && a.getBoundingClientRect().left>=0')
+            if p.name=='legal.html':
+                assert 'ولا يحفظه حاليًا' in page.inner_text('#privacy')
+        for mode in ('empty','offline',400,500,200,202,'invalid','edit','withdraw',201):
+            calls.clear()
             page.goto('https://site.invalid/index.html')
-            assert page.evaluate('document.documentElement.scrollWidth<=innerWidth')
-            assert page.locator('.service-grid article').count()==6
             page.fill('#name','تجربة اصطناعية')
-            page.fill('#phone','0790000000')
+            page.fill('#phone','0700000000')
+            assert page.is_disabled('#form-submit')
             page.check('#privacy-consent')
             page.click('#form-submit')
-            page.locator('#form-submit:enabled').wait_for(timeout=3000)
+            expect(page.locator("#form-status")).not_to_contain_text("جارٍ")
             msg=page.inner_text('#form-status')
-            print(width,mode,requests,msg,flush=True)
-            assert requests == ([] if mode=='empty' else ['POST'])
-            assert ('بنجاح' in msg)==(mode==201)
-            assert page.is_visible('#whatsapp-fallback')==(mode!=201)
-            page.unroute('**/*',intercept)
-        page.close()
+            assert ('بنجاح' in msg)==(mode==201),(mode,msg)
+            assert len(calls)==(0 if mode=='empty' else 1)
+            if mode=='edit': assert page.input_value('#name')=='اسم معدل' and ref in msg
+            if mode in ('withdraw',201):assert page.is_disabled('#form-submit')
+            if mode==201: assert ref in msg
+            if mode not in (201,'edit','withdraw'):
+                assert page.is_visible('#whatsapp-fallback')
+                page.uncheck('#privacy-consent')
+                assert not page.get_attribute('#whatsapp-fallback','href')
+                page.check('#privacy-consent')
+                if mode==500:
+                    mode=201
+                    page.click('#form-submit')
+                    page.get_by_text(ref,exact=False).wait_for()
+                    assert calls[0]['key']==calls[1]['key'] and calls[0]['turnstileToken']!=calls[1]['turnstileToken']
+                    assert not {'notes','location','utm_source'} & calls[0].keys()
+            else: assert not page.is_visible('#whatsapp-fallback')
+        assert not errors,errors
+        print(width,'PASS')
     browser.close()
