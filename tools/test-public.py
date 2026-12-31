@@ -32,6 +32,12 @@ with sync_playwright() as pw:
             page.goto('https://site.invalid/'+p.name)
             assert page.evaluate('document.documentElement.scrollWidth<=innerWidth'),p
             assert page.locator('meta[name=referrer]').count(),p
+            if p.name=='login.html':
+                tour=page.get_by_role('link',name='جولة تجريبية – بيانات توضيحية، ليست حسابًا حقيقيًا')
+                assert tour.is_visible() and tour.get_attribute('href')=='https://ossoolli-tour.blondesquirrel512.chatgpt.site'
+                assert tour.evaluate('(a)=>a.getBoundingClientRect().right<=innerWidth && a.getBoundingClientRect().left>=0')
+            if p.name=='legal.html':
+                assert 'ولا يحفظه حاليًا' in page.inner_text('#privacy')
         for mode in ('empty','offline',400,500,200,202,'invalid','edit','withdraw',201):
             calls.clear()
             page.goto('https://site.invalid/index.html')
