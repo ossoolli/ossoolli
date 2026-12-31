@@ -41,7 +41,7 @@ test('ignore metadata, enforce scope before serving assets or API',async()=>{
 })
 test('sign-in cookie is short lived and not readable by scripts',async()=>{
  const r=await handle(new Request(origin+'/session',{method:'POST',headers:{Origin:origin},body:new URLSearchParams({email:'demo@example.invalid',password:'synthetic'})}),env,
- async()=>Response.json({access_token:'synthetic',expires_in:3600}))
+ async url=>Response.json(url.includes('/token?')?{access_token:'synthetic',expires_in:3600}:url.endsWith('/user')?{id:'test',email:'demo@example.invalid',email_confirmed_at:'now'}:[{kind:'owner',scope:'A'}]))
  assert.equal(r.status,303)
  assert.match(r.headers.get('set-cookie'),/Secure; HttpOnly; SameSite=Strict; Path=\/; Max-Age=900/)
 })
@@ -206,4 +206,42 @@ test('no shared document URL or cached authorization after revocation',async()=>
  const failed=await handle(new Request(origin+'/logout',{method:'POST',headers:{Origin:origin,Cookie:'__Host-preview=synthetic'}}),env,async()=>new Response(null,{status:500}))
  assert.equal(failed.status,503)
  assert.match(failed.headers.get('set-cookie'),/Max-Age=0/)
+})
+
+test('activation binds verified email, rotates password and requires confirmed global logout',async()=>{
+ const email='test@example.invalid',password=crypto.randomUUID()
+ async function run(type,change=true,end=true,identity=email){
+   const calls=[]
+   const r=await handle(new Request(origin+'/activate',{method:'POST',headers:{Origin:origin},body:new URLSearchParams({type,token_hash:crypto.randomUUID(),password})}),env,async(url,opts)=>{
+    calls.push(opts.method+' '+url.split('/auth/v1/')[1])
+    if(url.endsWith('/verify'))return Response.json({access_token:'temporary'})
+    assert.equal(opts.headers.Authorization,'Bearer temporary')
+    if(url.includes('/logout'))return new Response(null,{status:end?204:500})
+    if(opts.method==='PUT'){
+      assert.deepEqual(JSON.parse(opts.body),{password})
+      return Response.json({id:'abc'},{status:change?200:400})
+    }
+    return Response.json({id:'abc',email,email_confirmed_at:'today'})
+   },identity)
+   assert.doesNotMatch(r.headers.get('set-cookie')||'',/temporary/)
+   return [r.status,calls.at(-1)]
+ }
+ for(const type of ['invite','recovery'])assert.deepEqual(await run(type),[303,'POST logout?scope=global'])
+ assert.deepEqual(await run('invite',false),[401,'POST logout?scope=local'])
+ assert.deepEqual(await run('invite',true,false),[503,'POST logout?scope=global'])
+ assert.deepEqual(await run('invite',true,true,'other@example.invalid'),[401,'POST logout?scope=local'])
+ assert.deepEqual(await run('signup'),[401,undefined])
+})
+test('deny unassigned, ambiguous, unconfirmed and forged role logins before issuing cookie',async()=>{
+ const email='pilot@example.invalid'
+ for(const [rows,confirmed,extra] of [[[],true,{}],[[{kind:'owner',scope:'A'}],false,{}],[[{kind:'admin',scope:null}],true,{role:'admin'}],[[{kind:'admin'},{kind:'owner'}],true,{}],[[{kind:'tenant',scope:null}],true,{}]]){
+   const r=await handle(new Request(origin+'/session',{method:'POST',headers:{Origin:origin},body:new URLSearchParams({email,password:'test',...extra})}),env,async url=>{
+    if(url.includes('/token?'))return Response.json({access_token:'test',expires_in:300})
+    if(url.endsWith('/user'))return Response.json({id:'a',email,email_confirmed_at:confirmed?'today':null,user_metadata:{role:'admin'}})
+    if(url.includes('/logout'))return new Response(null,{status:204})
+    return Response.json(rows)
+   },email)
+   assert.equal(r.status,401)
+   assert.equal(r.headers.has('set-cookie'),false)
+ }
 })

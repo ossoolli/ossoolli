@@ -1,3 +1,4 @@
+import {activate,form,admit} from './admission.mjs'
 import {desk} from './desk.mjs'
 import {intake} from './intake.mjs'
 import {accessStatus} from './access.mjs'
@@ -12,11 +13,14 @@ const secure={
 }
 function json(value,status=200){return Response.json(value,{status,headers:secure})}
 const login='<!doctype html><html lang="ar" dir="rtl"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/site.css"><title>أصولي</title><a href="/">العودة إلى الموقع</a><h1>أصولي · حساب الاختبار</h1><form method="post" action="/session"><label>البريد <input name="email" type="email" required></label><label>كلمة المرور <input type="password" name="password" required></label><button>دخول</button></form></html>'
-export async function handle(request,env,send=fetch){
+export async function handle(request,env,send=fetch,identity=null){
  const {origin,pathname:path}=new URL(request.url)
  if(!env.SUPABASE_PUBLISHABLE_KEY?.startsWith('sb_publishable_')||
     !/^https:\/\/[a-z0-9]+\.supabase\.co$/.test(env.SUPABASE_URL)||
     !origin.startsWith('https://')||origin!==env.PREVIEW_ORIGIN)return json(null,503)
+ if(['/session','/activate'].includes(path)&&new URL(request.url).search)return json(null,400)
+ if(path==='/activate'&&!identity)return json(null,403)
+ if(path==='/activate'&&request.method==='GET')return new Response(form,{headers:{...secure,'Content-Type':'text/html; charset=utf-8'}})
  const auth=request.headers.get('Cookie')?.match(/(?:^|; *)__Host-preview=([^;]+)/)?.[1]
  const remote=(route,init={})=>send(env.SUPABASE_URL+route,{...init,cache:'no-store',redirect:'error',headers:{
     'Cache-Control':'no-cache, no-store',Pragma:'no-cache',
@@ -38,15 +42,8 @@ export async function handle(request,env,send=fetch){
        headers.set('Clear-Site-Data','"cache"')
        return new Response(null,{status:revoked?204:503,headers})
     }
-    if(path!=='/session'||!request.headers.get('Content-Type')?.startsWith('application/x-www-form-urlencoded'))return json(null,400)
-    const data=await request.formData()
-    const response=await remote('/auth/v1/token?grant_type=password',{method:'POST',
-      body:JSON.stringify({email:data.get('email'),password:data.get('password')})})
-    if(!response.ok)return json(null,401)
-    const result=await response.json()
-    if(!result.access_token)return json(null,401)
-    return redirect(result.access_token,Math.min(900,result.expires_in||900),
-      env.REVIEW_DESK==='synthetic-only'&&data.get('destination')==='desk'?'/desk':'/portal')
+    if(!['/session','/activate'].includes(path))return json(null,400)
+    return admit(request,env,send,secure,redirect,roles,identity)
  }
  if(request.method!=='GET'&&!referral&&!lead&&!deskPath)return json(null,405)
  const pages=new Map([['/','/home.html'],['/login','/login.html'],...['/brand.png','/site.css','/cairo.woff2','/tajawal.woff2'].map(p=>[p,p])])
@@ -61,13 +58,14 @@ export async function handle(request,env,send=fetch){
    return new Response((await page.text()).replace('</main>','<a class="button" href="/desk">موظف الاستقبال · التكليفات</a></main>'),{headers:{...secure,'Content-Type':'text/html; charset=utf-8'}})
  }
  if(pages.has(path))return serve(pages.get(path))
- const denied=()=>path==='/portal'?new Response(login,{headers:{...secure,'Content-Type':'text/html; charset=utf-8'}}):json(null,401)
+ const denied=()=>path==='/portal'?new Response(identity?login.replace('</html>',activate+'</html>'):login,{headers:{...secure,'Content-Type':'text/html; charset=utf-8'}}):json(null,401)
  if(!auth && path==='/desk' && request.method==='GET')
     return new Response(login.replace('<button>', '<input type="hidden" name="destination" value="desk"><button>'),{headers:{...secure,'Content-Type':'text/html; charset=utf-8'}})
  if(!auth)return denied()
  const user=await remote('/auth/v1/user')
  if(!user.ok)return denied()
- const {id}=await user.json()
+ const {id,email,email_confirmed_at}=await user.json()
+ if(identity&&(!email_confirmed_at||email?.toLowerCase()!==identity))return denied()
  if(!id)return denied()
  if(deskPath)return desk(request,remote,json,serve)
  const access=await remote('/rest/v1/preview_accounts?select=kind,scope&user_id=eq.'+encodeURIComponent(id))
@@ -127,8 +125,15 @@ export async function handle(request,env,send=fetch){
 }
 export default {async fetch(request,env){
  try{
-   const status=await accessStatus(request,env)
+   let identity
+   const status=await accessStatus(request,env,undefined,email=>{identity=email})
    if(status!==200)return json(null,status)
-   return await handle(request,env)
+   if(!identity)return json(null,403)
+   if(request.method==='POST'&&['/session','/activate'].includes(new URL(request.url).pathname)){
+     if(!env.AUTH_LIMIT)return json(null,503)
+     const key=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(identity)))).join('-')
+     if(!(await env.AUTH_LIMIT.limit({key})).success)return json(null,429)
+   }
+   return await handle(request,env,fetch,identity)
  }catch{return json(null,503)}
 }}

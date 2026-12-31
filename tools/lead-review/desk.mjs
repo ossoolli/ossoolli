@@ -28,9 +28,11 @@ export async function checkDesk(db,browser,jwt,base,reference){
       return new Response(read('../../apps/website'+file),{headers:{'Content-Type':file.endsWith('js')?'application/javascript':file.endsWith('css')?'text/css':'text/html; charset=utf-8'}})
     }}}
   const token=jwt('authenticated',{sub,session_id})
-  const remote=(url,init)=>{
-    if(url.endsWith('/auth/v1/user'))return Response.json({id:sub})
-    if(url.endsWith('/auth/v1/token?grant_type=password'))return Response.json({access_token:token})
+  const remote=async(url,init)=>{
+    if(url.endsWith('/auth/v1/verify'))return Response.json({access_token:token})
+    if(url.endsWith('/auth/v1/logout?scope=global'))return new Response(null,{status:204})
+    if(url.endsWith('/auth/v1/user'))return Response.json({id:sub,email:'desk@example.invalid',email_confirmed_at:'now'})
+    if(url.endsWith('/auth/v1/token?grant_type=password'))return Response.json({access_token:token,expires_in:3600})
     assert.ok(url.endsWith('/rest/v1/rpc/desk_requests'))
     return fetch(base+'/rpc/desk_requests',init)
   }
@@ -41,15 +43,23 @@ export async function checkDesk(db,browser,jwt,base,reference){
     const r=route.request()
     if(!r.url().startsWith(origin+'/'))return route.abort()
     const h=await r.allHeaders()
-    const res=await handle(new Request(r.url(),{method:r.method(),headers:h,body:r.postData()||undefined}),env,remote)
+    const res=await handle(new Request(r.url(),{method:r.method(),headers:h,body:r.postData()||undefined}),env,remote,"desk@example.invalid")
     assert.equal(res.headers.get('cache-control'),'private, no-store')
     // Playwright route interception only covers the first request in a redirect chain.
     if(res.status===303){
-      assert.equal(res.headers.get('location'),'/desk')
+      assert.equal(res.headers.get('location'),r.url().endsWith('/activate')?'/portal':'/desk')
       return route.fulfill({status:200,headers:{'set-cookie':res.headers.get('set-cookie')},body:'OK'})
     }
     await route.fulfill({status:res.status,headers:Object.fromEntries(res.headers),body:Buffer.from(await res.arrayBuffer())})
   })
+  await page.goto(origin+'/portal')
+  await page.locator('a[href="/activate"]').click()
+  await page.fill('[name=token_hash]',crypto.randomUUID())
+  await page.fill('[name=password]',crypto.randomUUID())
+  await page.locator('button').click()
+  await page.getByText('OK',{exact:true}).waitFor()
+  assert.equal((await page.context().cookies()).length,0)
+  console.log('Mobile invitation form to Worker and mock Auth PASS')
   await page.goto(origin+'/desk')
   await page.fill('[name=email]','desk@example.invalid')
   await page.fill('[name=password]',crypto.randomUUID())

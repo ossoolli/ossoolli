@@ -4,7 +4,7 @@ on:
   pull_request:
     branches: [main]
   push:
-    branches: [review/release-candidate, review/dashboard-v2, review/state-machines-018]
+    branches: [review/release-candidate, review/dashboard-v2, review/state-machines-018, review/pilot-admission]
 
 permissions:
   contents: read
@@ -80,7 +80,7 @@ jobs:
           PG_BINDIR="$(pg_config --bindir)" bash run.sh
 
   state-review:
-    if: github.ref == 'refs/heads/review/state-machines-018'
+    if: github.ref == 'refs/heads/review/state-machines-018' || github.ref == 'refs/heads/review/pilot-admission'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
