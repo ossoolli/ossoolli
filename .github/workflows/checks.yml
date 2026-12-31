@@ -4,7 +4,7 @@ on:
   pull_request:
     branches: [main]
   push:
-    branches: [review/release-candidate, review/dashboard-v2, review/state-machines-018, review/pilot-admission]
+    branches: [review/release-candidate, review/dashboard-v2, review/state-machines-018, review/pilot-admission, review/isolated-totp]
 
 permissions:
   contents: read
@@ -69,6 +69,8 @@ jobs:
           node database/test.mjs
           npx --yes wrangler@4.54.0 deploy --dry-run
 
+      - working-directory: apps/invite
+        run: npx --yes wrangler@4.54.0 deploy --dry-run
       - run: node --test apps/erp/edge/public-intake.test.mjs
       - working-directory: tools/lead-review
         run: |
@@ -83,9 +85,10 @@ jobs:
           echo '6a2110cdb80b5931993e9def0c01c0e844d4aa5eef70753343d336c1dd87e63c  auth.tar.xz' | sha256sum -c -
           tar xf auth.tar.xz -C "$AUTH_DIR" auth migrations
           PG_BINDIR="$(pg_config --bindir)" bash auth-local.sh
+          INVITE_TEST=1 PG_BINDIR="$(pg_config --bindir)" bash auth-local.sh
 
   state-review:
-    if: github.ref == 'refs/heads/review/state-machines-018' || github.ref == 'refs/heads/review/pilot-admission'
+    if: github.ref == 'refs/heads/review/state-machines-018' || github.ref == 'refs/heads/review/pilot-admission' || github.ref == 'refs/heads/review/isolated-totp'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
