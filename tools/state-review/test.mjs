@@ -5,7 +5,12 @@ import {randomUUID as id} from 'node:crypto'
 if(process.env.REVIEW_ONLY!=='isolated'||process.env.PGHOST!=='127.0.0.1'||process.env.PGPORT!=='56418')throw Error('local only')
 const db=new pg.Client();await db.connect()
 assert.equal((await db.query('show data_directory')).rows[0].data_directory,process.env.REVIEW_DATA)
-await db.query('create schema ossoolli_preview;create table ossoolli_preview.contract_versions(contract_id uuid,version int,primary key(contract_id,version))')
+import {regression} from '../../apps/erp/database/test.mjs'
+db.exec=sql=>db.query(sql)
+const credit=await regression(db)
+await db.query('reset search_path;create role service_role;create role authenticator')
+for(const file of ['016_public_leads.sql','017_intake_desk.sql'])
+ await db.query(readFileSync('../../apps/erp/database/'+file,'utf8'))
 await db.query(readFileSync('018_review.sql','utf8'))
 const roleNames=['mock_bank','mock_owner','mock_ops','mock_legal','observer']
 for(const role of roleNames)await db.query("create role "+role+" login password '"+id()+"'")
@@ -18,8 +23,7 @@ for(const role of [...roleNames,'mock_ops']){
  if(role!=='observer')await db.query('grant execute on function sm.apply to '+role)
 }
 const [bank,owner,ops,legal,viewer,other]=clients
-const contract=id(),c=id(),second=id()
-await db.query('insert into ossoolli_preview.contract_versions values($1,1)',[contract])
+const contract='00000000-0000-0000-0000-000000000021',c=id(),second=id()
 for(const key of [c,second])await db.query('insert into sm.cycle(id,contract_id,version,due_on,due,fee) values($1,$2,1,current_date-2,500000,50000)',[key,contract])
 const call=async(cl,op,n=0,ref=id(),cn=null,k=id(),cycle=c)=>(await cl.query('select sm.apply($1,$2,$3,$4,$5,$6) as result',[k,cycle,op,n,ref,cn])).rows[0].result
 const deny=(p,code='P0001')=>assert.rejects(p,{code})
@@ -79,4 +83,45 @@ for(const table of ['audit_events','cycle','attempts','default_cases']){
  await deny(ops.query('delete from sm.'+table),'42501')
 }
 console.log('PASS isolated PG: RLS, parallel attempts, replay, revocation, reversals, approvals, terminal case',no,'successor',fresh)
+// Integrated evidence checks follow
+const third=id()
+await db.query('insert into sm.cycle(id,contract_id,version,due_on,due,fee) values($1,$2,1,current_date-2,500000,50000)',[third,contract])
+// Privileged fixture, not a user command. Confirm a blocked command cannot leave a stage change.
+const fixture=(await db.query("insert into sm.default_cases(cycle_id,contract_id,stage) values($1,$2,'formal_notice') returning number",[third,contract])).rows[0].number
+await call(legal,"served",0,id(),fixture,id(),third)
+await db.query(readFileSync('binding.sql','utf8'))
+const mandate=(await db.query("select id from ossoolli_preview.decision_log where purpose='mandate'")).rows[0].id
+const uuid=n=>'00000000-0000-0000-0000-'+String(n).padStart(12,'0')
+async function check(user,session,kind,ref,version=1,key=contract){
+ await db.query('begin')
+ try{
+ await db.query('set local role authenticated')
+ await db.query("select set_config('test.subject',$1,true),set_config('test.session',$2,true)",[uuid(user),uuid(session)])
+ assert.equal((await db.query("select rolbypassrls or rolsuper as elevated from pg_roles where rolname=current_user")).rows[0].elevated,false)
+ return (await db.query('select sm.my_decision($1,$2,$3,$4) ok',[key,version,kind,ref])).rows[0].ok
+ }finally{await db.query('rollback')}
+}
+assert(await check(1,81,'mandate',mandate))
+assert(await check(2,80,'credit',credit))
+for(const args of [[1,81,'credit',credit],[2,80,'mandate',mandate],[1,80,'mandate',mandate],[1,81,'mandate',mandate,2],[1,81,'mandate',mandate,1,uuid(22)],[1,81,'lawsuit',mandate],[1,81,'mandate',id()]])assert.equal(await check(...args),false)
+await deny(ops.query('select sm.my_decision($1,1,$2,$3)',[contract,'mandate',mandate]),'42501')
+const invoke=(who,op,ref)=>call(who,op,0,ref,null,id(),third)
+await deny(invoke(owner,'credit',mandate),'42501')
+await invoke(owner,'credit',credit)
+await deny(invoke(bank,'activate',mandate),'42501')
+await deny(invoke(ops,'late',id()),'23505')
+assert.equal((await db.query('select count(*) from sm.default_cases where cycle_id=$1',[third])).rows[0].count,'1')
+await deny(call(owner,'lawsuit_approved',0,mandate,fixture,id(),third),'42501')
+assert.equal((await db.query('select stage from sm.default_cases where number=$1',[fixture])).rows[0].stage,'formal_notice')
+await db.query('begin')
+try {
+ const doc=id(),approval=id()
+ await db.query("insert into ossoolli_preview.documents values($1,$2,'case')",[doc,contract])
+ await db.query("insert into ossoolli_preview.approvals values($1,$2,1,'lawsuit',now(),$3)",[approval,contract,uuid(1)])
+ assert.equal((await db.query("select sm.recorded($1,1,'lawsuit',$2) ok",[contract,approval])).rows[0].ok,false)
+ await db.query("delete from ossoolli_preview.membership where user_id=$1",[uuid(1)])
+ assert.equal((await db.query("select sm.recorded($1,1,'mandate',$2) ok",[contract,mandate])).rows[0].ok,false)
+ await db.query('set constraints all immediate')
+}finally{await db.query('rollback')}
+console.log('PASS 001-018: authenticated decision binding, revoked membership, document gap, ops denied, no automatic escalation')
 await Promise.all([...clients,db].map(c=>c.end()))

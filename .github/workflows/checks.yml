@@ -4,7 +4,7 @@ on:
   pull_request:
     branches: [main]
   push:
-    branches: [review/release-candidate, review/dashboard-v2]
+    branches: [review/release-candidate, review/dashboard-v2, review/state-machines-018]
 
 permissions:
   contents: read
@@ -78,3 +78,19 @@ jobs:
           tar xf rest.tar.xz postgrest
           export CHROMIUM="$(command -v google-chrome)"
           PG_BINDIR="$(pg_config --bindir)" bash run.sh
+
+  state-review:
+    if: github.ref == 'refs/heads/review/state-machines-018'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6.1.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6.5.0
+        with:
+          node-version: 24
+      - working-directory: tools/state-review
+        run: |
+          npm install --no-save --package-lock=false pg@8.23.1 @embedded-postgres/linux-x64@17.12.0-beta.19
+          bash run.sh

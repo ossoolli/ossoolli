@@ -1,7 +1,13 @@
-import { PGlite } from '@electric-sql/pglite'
+import {pathToFileURL} from 'node:url'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-const db=new PGlite()
+if(import.meta.url===pathToFileURL(process.argv[1]).href){
+ const {PGlite}=await import('@electric-sql/pglite')
+ const db=new PGlite()
+ await regression(db)
+ await db.close()
+}
+export async function regression(db){
 await db.exec(`
 create role anon;
 create role authenticated;
@@ -312,4 +318,5 @@ assert.notEqual(await decision('mandate'),credit)
 await db.exec('reset role')
 assert.equal((await db.query('select * from decision_log')).rows.length,2)
 console.log('Zero rent month, adjustment-only statement and scoped decisions PASS')
-await db.close()
+return credit
+}
