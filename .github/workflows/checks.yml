@@ -78,6 +78,11 @@ jobs:
           tar xf rest.tar.xz postgrest
           export CHROMIUM="$(command -v google-chrome)"
           PG_BINDIR="$(pg_config --bindir)" bash run.sh
+          export AUTH_DIR="$(mktemp -d)"
+          curl -fsSL https://github.com/supabase/auth/releases/download/v2.201.0/auth-v2.201.0-amd64.tar.xz -o auth.tar.xz
+          echo '6a2110cdb80b5931993e9def0c01c0e844d4aa5eef70753343d336c1dd87e63c  auth.tar.xz' | sha256sum -c -
+          tar xf auth.tar.xz -C "$AUTH_DIR" auth migrations
+          PG_BINDIR="$(pg_config --bindir)" bash auth-local.sh
 
   state-review:
     if: github.ref == 'refs/heads/review/state-machines-018' || github.ref == 'refs/heads/review/pilot-admission'
