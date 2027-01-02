@@ -73,14 +73,19 @@ jobs:
           path: pilot
           persist-credentials: false
           ref: 39d7cb338c8bdd6f0a04d9b6c428a642d4fc8f00
+          sparse-checkout-cone-mode: false
           sparse-checkout: |
-            apps/erp/database
-            apps/erp/edge
-            apps/invite
-            tools/lead-review
+            /docs/hq/counts.json
+            /apps/erp/package*.json
+            /apps/erp/database/
+            /apps/erp/edge/
+            /apps/invite/
+            /tools/lead-review/
       - uses: actions/setup-node@v6.5.0
         with:
           node-version: 24
+      - working-directory: pilot/apps/erp
+        run: npm ci --ignore-scripts
       - working-directory: pilot/tools/lead-review
         run: |
           npm install --ignore-scripts --no-save --package-lock=false pg@8.23.1 playwright-core@1.58.0 @embedded-postgres/linux-x64@17.12.0-beta.19
@@ -88,7 +93,7 @@ jobs:
           export PG_BINDIR="$PWD/node_modules/@embedded-postgres/linux-x64/native/bin"
           export CHROMIUM="$(command -v google-chrome)"
           bash race.sh
-          curl -fsSL https://github.com/PostgREST/postgrest/releases/download/v13.0.4/postgrest-v13.0.4-linux-static-x86_64.tar.xz -o rest.tar.xz
+          curl -fsSL https://github.com/PostgREST/postgrest/releases/download/v13.0.4/postgrest-v13.0.4-linux-static-x86-64.tar.xz -o rest.tar.xz
           echo 'a0052c8d4726f52349e0298f98da51140ef4941855548590ee88331afa617811  rest.tar.xz' | sha256sum -c -
           tar xf rest.tar.xz postgrest
           export AUTH_DIR="$(mktemp -d)"
