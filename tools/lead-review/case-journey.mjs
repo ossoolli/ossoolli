@@ -63,11 +63,42 @@ export async function caseJourney(c,list,login,ops,owner,go,rpc){
  await step(owner,'assignment',assignment)
  await step(ops,'assign',assignment)
  assert.equal((await queue(lawyer)).length,1)
+ const download=async(cookie,grant,status)=>{
+   const res=await go('/case-proof/'+grant,cookie,undefined,undefined,{CASE_LAB:'synthetic'})
+   assert.equal(res.status,status)
+   assert.match(res.headers.get('cache-control'),/no-store/)
+   assert.equal(res.headers.get('location'),null)
+   const bytes=await res.text()
+   if(status===200)assert.match(bytes,/^MOCK:[a-f0-9-]{36}$/)
+   else assert.ok(!bytes.includes('MOCK:'))
+ }
+ await download(lawyer,assignment,200)
+ await download(ops,assignment,404)
+ await download(lawyer,id(),404)
  await step(owner,'revoke',assignment)
+ await download(lawyer,assignment,404)
  assert.deepEqual(await queue(lawyer),[])
  const accepted=await proof('assignment')
  await step(owner,'assignment',accepted)
  await step(ops,'assign',accepted)
+ await download(lawyer,assignment,404)
+ await download(lawyer,accepted,200)
+ // Second AAL2 actor with a same-workspace legal membership but no assignment.
+ // Change fixture records in a rolled-back transaction only, never Auth tables.
+ await c.query('begin')
+ try{
+  const uid2=list[6].uid
+  await c.query("insert into ossoolli_preview.membership select $1,workspace_id,'legal' from ossoolli_preview.contracts where id=$2",[uid2,key])
+  await c.query("update public.preview_accounts set kind='legal',scope=null where user_id=$1",[uid2])
+  await c.query("update ossoolli_preview.pilot_invites set role_name='legal',scope=null,workspace=(select workspace_id from ossoolli_preview.contracts where id=$2) where actor=$1",[uid2,key])
+  await c.query("select set_config('request.jwt.claims',$1,true)",[Buffer.from(foreign.split('.')[1],'base64url').toString()])
+  await c.query('set local role authenticated')
+  assert.equal((await c.query("select kind from public.preview_accounts where user_id=$1",[uid2])).rows[0]?.kind,'legal')
+  assert.equal((await c.query("select from public.lab_queue()")).rowCount,0)
+  assert.equal((await c.query("select public.lab_file($1) denied",[accepted])).rows[0].denied,null)
+  await assert.rejects(c.query("select public.lab_step($1,'lawsuit_filed',$2)",[k,v]),e=>e.code==='42501'&&e.message==='CASE_DENIED')
+ }finally{await c.query('rollback')}
+ console.log('PASS other legal member, same workspace: no row, no file, 42501 CASE_DENIED')
  await step(ops,'settlement_proposed')
  await step(ops,'formal_notice',null,'EXPIRY_REQUIRED')
  await step(ops,'expired',await proof('expired'))
@@ -94,6 +125,7 @@ export async function caseJourney(c,list,login,ops,owner,go,rpc){
  await step(ops,'closing',await proof('closing',{issuer:list[2].uid}))
  await step(ops,'recovered')
  assert.deepEqual(await queue(lawyer),[])
+ await download(lawyer,accepted,404)
  await step(ops,'follow_up',null,'CASE_FINAL')
  await step(ops,'assign',accepted,'CASE_FINAL')
  await step(ops,'late',await proof('overdue'),null,fresh,0)
@@ -101,6 +133,8 @@ export async function caseJourney(c,list,login,ops,owner,go,rpc){
  assert.deepEqual(await queue(lawyer),[])
  assert.equal((await c.query("select from ossoolli_preview.lab_history where subject=$1 and op='assignment_ended'",[k])).rowCount,1)
  for(const t of [lawyer,foreign])assert.equal((await go('/logout',t,{})).status,200)
+ await download(lawyer,accepted,401)
+ console.log('PASS case file: no-store, revoked, re-assigned, closed and logged out')
  console.log('PASS R4/R7: 49 edges, revoked race, owner evidence, assignment termination and independent successor')
 }
 async function screenshots(go,ops,lawyer){

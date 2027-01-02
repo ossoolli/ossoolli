@@ -13,3 +13,5 @@ Run INVITE_TEST=1 bash auth-local.sh from tools/lead-review with the dependencie
 | Quality | PG17, restored baseline and screenshot hashes in CI. Not proof of hosted Auth, signed URL invalidation, Storage HTTP or protected external deployment. |
 
 Discard the disposable cluster to roll back. No migration on staging, no production routing. The pre-lawsuit payment resolution path and accounting exceptions are outside this harness. No automatic legal or financial actions.
+
+The local proof endpoint returns synthetic bytes only to the exact current appointee. Every request checks the live session and grant again. No redirects or signed URLs. Reassignment does not restore the old URL. Bytes already downloaded cannot be recalled. The second legal membership is tested using a separate AAL2 identity inside a rolled-back transaction. No extra Auth account or permanent role change. Storage access to the pilot bucket remains restricted by 020 locally. No assertion of hosted Storage parity.

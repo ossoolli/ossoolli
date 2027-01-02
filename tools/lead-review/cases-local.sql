@@ -162,7 +162,21 @@ begin
  update cases set stage=z.stage,lab_version=lab_version+1 where id=k returning lab_version into n;
  return n;
 end$$;
+-- Download is always re-authorized against the exact grant, never a bearer URL.
+create function public.lab_file(grant_id uuid) returns text language sql stable security definer
+ set search_path=ossoolli_preview,pg_catalog as $$
+ select 'MOCK:'||d.id::text from case_evidence e join lab_assignments a on a.consent=e.id
+ join lab_inputs i on i.ref=e.id and i.case_id=e.case_id and i.document_id=e.document_id
+ join documents d on d.id=i.document_id and d.contract_id=e.contract_id and d.category='case'
+ join contracts c on c.id=e.contract_id
+ where e.id=grant_id and lab_role()='legal' and e.lawyer_id=pilot_actor()
+ and a.ended_at is null and e.revoked_at is null and e.valid_to>clock_timestamp()
+ and lab_link(e.case_id,e.lawyer_id)
+$$;
 grant create on schema public to case_lab;
+alter function public.lab_file(uuid) owner to case_lab;
+revoke all on function public.lab_file(uuid) from public,anon,authenticated,service_role;
+grant execute on function public.lab_file(uuid) to authenticated;
 alter function public.lab_queue() owner to case_lab;
 alter function public.lab_step(uuid,text,int,uuid) owner to case_lab;
 revoke create on schema public from case_lab;
