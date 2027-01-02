@@ -63,7 +63,7 @@ export async function browser(go,data,own,other,check,send){
  }finally{await b.close();server.close()}
 }
 
-async function loopback(go){
+export async function loopback(go){
  let saved
  const tls=name=>readFileSync(process.env.TLS_DIR+'/'+name)
  const server=createServer({key:tls('key'),cert:tls('cert')},async(req,res)=>{
