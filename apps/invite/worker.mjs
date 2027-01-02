@@ -1,3 +1,4 @@
+import {enroll} from "./enroll.mjs"
 import {owner} from "./owner.mjs"
 // Independent synthetic pilot. No assets, no registration, no ERP imports.
 const host='https://jawqhosoexluaclyzcew.supabase.co'
@@ -11,7 +12,8 @@ const requireOK=x=>{if(!x)throw Error('denied')}
 async function run(req,e,send){
  const {origin,pathname:p,search}=new URL(req.url)
  if(origin!==e.ORIGIN||!origin.startsWith('https://')||search)return html(404)
- if(p==='/'&&req.method==='GET')return html(200,login)
+ if(p==='/'&&req.method==='GET')return html(200,login+(e.ENROLLMENTS?'<a href="/activate">تفعيل الدعوة</a>':''))
+ if(e.ENROLLMENTS&&['/activate','/confirm'].includes(p))return enroll(req,e,send,html)
  const post=req.method==='POST'
  if(post?(!['/session','/logout'].includes(p)||req.headers.get('origin')!==origin||!/^application\/x-www-form-urlencoded(;|$)/i.test(req.headers.get('content-type')||'')):(req.method!=='GET'||p!=='/portal'&&!/^\/(statement|page)\/[a-f0-9-]{36}$/.test(p)))return html(403)
  const ip=req.headers.get('CF-Connecting-IP')

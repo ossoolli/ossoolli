@@ -9,6 +9,7 @@ export async function owner(path,call,html){
  if(detail&&!rows.length)return html(404,'الكشف غير متاح')
  const list=rows.slice(0,10),sum=k=>list.reduce((n,r)=>n+BigInt(r[k]),0n)
  const totals=detail?{due:sum('due'),paid:sum('paid'),units:1,leases:1}:(await call('/rest/v1/owner_summary?select=due,paid,units,leases'))[0]
+ if(await call("/rest/v1/rpc/owner_read_request",{target:detail?id:null})!==true)return html(503,"تعذّر توثيق الطلب")
  const due=BigInt(totals.due),paid=BigInt(totals.paid)
  return html(200,`<style>
  body{max-width:960px;margin:2vh auto;background:#edf3f2;color:#123c40}main{padding:clamp(16px,4vw,42px)}small{display:block;font-size:14px}

@@ -18,11 +18,24 @@ export async function matrix(u,token,ids,send){
    await c.query("select set_config('request.jwt.claims',$1,true)",[JSON.stringify(jwt)])
    await c.query('set local role authenticated')
    assert.equal((await c.query('select not rolsuper and not rolbypassrls as safe from pg_roles where rolname=current_user')).rows[0].safe,true)
+   assert.equal((await c.query('select name from storage.objects')).rowCount,0)
+   await c.query('savepoint audit_access')
+   await assert.rejects(c.query('select actor from ossoolli_preview.owner_reads'),{code:'42501'})
+   await c.query('rollback to audit_access')
    for(const [index,id] of ids.entries()){
     const reason=jwt.aal!=='aal2'?'aal':!invited?'expired':!member?'membership':u.kind!=='owner'?'role':u.lease!==id?'scope':'allow'
     const n=reason==='allow'?1:0
     const result=await c.query('select id from public.owner_cards where id=$1',[id])
     assert.equal(result.rowCount,n,reason)
+    const allowedLease=member&&invited&&jwt.aal==='aal2'&&
+      ((['owner','tenant'].includes(u.kind)&&u.area===index)||(u.kind==='finance'&&index===0))
+    const leases=await c.query('select id from public.preview_leases where id=$1',[id])
+    assert.equal(leases.rowCount,Number(allowedLease),u.kind+' scoped leases')
+    await c.query('savepoint read_call')
+    const read=c.query('select public.owner_read_request($1)',[id])
+    if(n)assert.equal((await read).rows[0].owner_read_request,true)
+    else await assert.rejects(read,{code:'42501',message:'new row violates row-level security policy for table "owner_reads"'})
+    await c.query('rollback to read_call')
     if(member&&invited){
      const response=await send('https://local.supabase.co/rest/v1/owner_cards?select=id&id=eq.'+id,{headers:{Authorization:'Bearer '+token}})
      assert.equal(response.status,200)

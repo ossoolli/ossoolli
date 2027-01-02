@@ -12,18 +12,16 @@ export async function pilot(users,send,c){
    assert.ok(r.ok,path+' '+r.status+' '+data.error_code)
    return data
  }
- function otp(secret){
-   const bits=[...secret.replace(/=+$/,'')].map(l=>'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567'.indexOf(l).toString(2).padStart(5,'0')).join('')
-   const b=Buffer.alloc(8);b.writeBigUInt64BE(BigInt(Math.floor(Date.now()/30000)))
-   const h=createHmac('sha1',Buffer.from(bits.match(/.{8}/g).map(x=>parseInt(x,2)))).update(b).digest()
-   return String((h.readUInt32BE(h[19]&15)&0x7fffffff)%1000000).padStart(6,'0')
- }
  const pass={limit:async()=>({success:true})}
  const env={ORIGIN:origin,IP:pass,ACCOUNT:pass,PUBLIC_KEY:'sb_publishable_local'}
  const go=(path,cookie='',data,from=origin,opts={})=>run(new Request(origin+path,{method:data?'POST':'GET',headers:{cookie,origin:from,'CF-Connecting-IP':'192.0.2.1'},body:data?new URLSearchParams(data):undefined}),{...env,...opts},(url,init)=>send(url.replace('https://jawqhosoexluaclyzcew.supabase.co','https://local.supabase.co'),init))
  const invites=[]
  for(const [i,u] of list.entries()){
    const {email,password}=u
+   if(u.enrolled){
+     invites.push({id:u.uid,email,role:u.kind,factor:u.enrolled,scope:i===0?'A':'B',until:new Date(Date.now()+180000).toISOString()})
+     continue
+   }
    const t=(await auth('/token?grant_type=password',{email,password})).access_token
    const f=await auth('/factors',{factor_type:'totp',issuer:'review'},t)
    const p='/factors/'+f.id
@@ -41,7 +39,7 @@ export async function pilot(users,send,c){
  await Promise.all(list.map(async(u,i)=>{
    const {email,password}=u
    const t=(await auth('/token?grant_type=password',{email,password})).access_token
-   const check=t=>matrix(u,t,[list[0].lease,list[6].lease],send)
+   const check=t=>matrix({...u,area:i>=6?1:0},t,[list[0].lease,list[6].lease],send)
    await check(t)
    assert.equal((await go('/portal','__Host-pilot='+t)).status,401)
    for(const relation of ['preview_accounts','preview_leases']){
@@ -94,4 +92,9 @@ export async function pilot(users,send,c){
    assert.equal((await go('/portal',cookie)).status,401)
    console.log('PASS isolated TOTP, AAL1 rejection, cross workspace, revoked invite, logout',u.kind)
  }))
-}
+} export function otp(secret){
+   const bits=[...secret.replace(/=+$/,'')].map(l=>'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567'.indexOf(l).toString(2).padStart(5,'0')).join('')
+   const b=Buffer.alloc(8);b.writeBigUInt64BE(BigInt(Math.floor(Date.now()/30000)))
+   const h=createHmac('sha1',Buffer.from(bits.match(/.{8}/g).map(x=>parseInt(x,2)))).update(b).digest()
+   return String((h.readUInt32BE(h[19]&15)&0x7fffffff)%1000000).padStart(6,'0')
+ }

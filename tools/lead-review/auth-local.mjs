@@ -32,13 +32,20 @@ const signup=await fetch(root+'/signup',{method:'POST',headers:{'Content-Type':'
 assert.equal(signup.status,422)
 for(const kind of ['owner','tenant','finance','legal','admin','desk','owner','tenant']){
  const email=id()+'@example.invalid',password=id(),a=await provision(email,'invite')
+ let first
+ if(process.env.INVITE_TEST==='1'&&kind==='owner'){
+   const {activate}=await import('./owner-test.mjs')
+   const {otp}=await import('./invite-test.mjs')
+   first=await activate(a,password,send,otp,users.length?1440:390)
+ }else{
  const activation=await api(email,'/activate','',{password,type:'invite',token_hash:a.hashed_token})
  assert.equal(activation.status,303,'activation')
+ }
  const login=()=>api(email,'/session','',{email,password,...(kind==='desk'?{destination:'desk'}:{})})
  if(!users.length)assert.equal((await login()).status,401)
  if(kind==='desk')await c.query('insert into ossoolli_public.desk_members values($1,true)',[a.id])
  else await c.query('insert into public.preview_accounts(user_id,kind,scope) values($1,$2,$3)',[a.id,kind,['owner','tenant'].includes(kind)?users.length<6?'A':'B':null])
- users.push({email,password,login,uid:a.id,kind})
+ users.push({email,password,login,uid:a.id,kind,...first})
 }
 for(const i of [0,6]){
  const w=id(),p=id(),lease=id()
