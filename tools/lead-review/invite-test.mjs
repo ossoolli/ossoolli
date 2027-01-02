@@ -9,6 +9,7 @@ export async function pilot(users,send,c){
  const list=users,origin='https://invite.invalid'
  await setup(c,users[0].lease)
  await legal(c,list)
+ await c.query((await import('node:fs')).readFileSync('../../apps/invite/025-session-security.sql','utf8'))
  const auth=async(path,body,token)=>{
    const r=await send('https://local.supabase.co/auth/v1'+path,{method:'POST',headers:{'Content-Type':'application/json',...(token?{Authorization:'Bearer '+token}:{})},body:JSON.stringify(body)})
    const data=r.status===204?{}:await r.json()

@@ -1,3 +1,5 @@
+import {run05} from './run05.mjs'
+import {security} from './security-check.mjs'
 import pg from 'pg'
 import assert from 'node:assert/strict'
 import {randomUUID} from 'node:crypto'
@@ -18,6 +20,7 @@ export async function lifecycle(c,list,go,otp,send){
   assert.equal(r.status,status,name+' '+(result?.code||''))
   return result
  }
+ await security(c,list,login,reviewer,first,go,rpc)
  const linked=randomUUID()
  await c.query('insert into ossoolli_preview.contracts select $1,workspace_id,owner_user,$2,0,property_id from ossoolli_preview.contracts where id=$3',[linked,tenant.uid,list[0].lease])
  const ticket=await rpc(first,'request_tenant_access',{contract:linked})
@@ -77,7 +80,8 @@ export async function lifecycle(c,list,go,otp,send){
   assert.equal((await review(reviewer,'active',400)).message,'STALE_DECISION')
   const fresh=await rpc(second,'request_tenant_access',{contract:linked})
   assert.notEqual(fresh,ticket)
-  assert.equal(await rpc(reviewer,'review_tenant_access',{ticket:fresh,decision:'revoked'}),'revoked')
+  await run05(c,JSON.parse(claims(reviewer)),fresh,tenant.uid)
+  assert.equal(await rpc(reviewer,'review_tenant_access',{ticket:fresh,decision:'revoked',expected:'active'}),'revoked')
   for(const cookie of [first,second,reviewer])assert.equal((await go('/logout',cookie,{})).status,200)
   console.log('PASS two actors, immutable request, simultaneous decisions, scoped dual membership, revoked other session 1 then 0, pool reset')
  }finally{await a.end();await b.end()}
