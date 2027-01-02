@@ -6,6 +6,7 @@ b=${PG_BINDIR:-$PWD/node_modules/@embedded-postgres/linux-x64/native/bin}
 export LD_LIBRARY_PATH="$b/../lib"
 export PGPASSWORD=$(openssl rand -hex 32) PGUSER=$(id -un) PGDATABASE=postgres PGHOST=127.0.0.1
 d=$(mktemp -d)
+export TLS_DIR=$d
 # This test owns only this fresh temporary cluster and its restore.
 cleanup() {
   if [[ -n ${pid:-} ]]; then kill "$pid" 2>/dev/null || true; fi
@@ -16,6 +17,7 @@ cleanup() {
   rm -rf -- "${d:?}"
 }
 trap cleanup EXIT
+openssl req -new -x509 -nodes -newkey rsa:2048 -days 1 -subj /CN=localhost -keyout "$d/key" -out "$d/cert" 2>/dev/null
 export REVIEW_ONLY=isolated REVIEW_DATA="$d/data"
 export PGPASSFILE=/dev/null
 "$b/initdb" -D "$REVIEW_DATA" --locale=C -E UTF8 -A scram-sha-256 --pwfile=<(printf '%s\n' "$PGPASSWORD") >/dev/null
@@ -40,4 +42,4 @@ unset pid rest
 "$b/pg_ctl" -D "$REVIEW_DATA" stop
 cp -a "$REVIEW_DATA" "$d/restore"
 "$b/pg_ctl" -D "$d/restore" -l "$d/recovery.log" -o "-k '' -h 127.0.0.1 -p 56431" start
-node --input-type=module -e 'import pg from "pg";import assert from "node:assert/strict";const c=new pg.Client();await c.connect();const r=await c.query("select (select count(*) from auth.users) as users,(select count(*) from ossoolli_preview.contracts) as leases,(select count(*) from auth.sessions) as sessions");assert.deepEqual(r.rows[0],{users:"8",leases:"2",sessions:"0"});console.log("PASS cold restore: 8 synthetic identities, 2 leases, 0 sessions");await c.end()'
+node --input-type=module -e 'import pg from "pg";import assert from "node:assert/strict";const c=new pg.Client();await c.connect();const r=await c.query("select (select count(*) from auth.users) as users,(select count(*) from ossoolli_preview.contracts) as leases,(select count(*) from auth.sessions) as sessions");assert.deepEqual(r.rows[0],{users:"8",leases:process.env.INVITE_TEST?"4":"2",sessions:"0"});console.log("PASS cold restore: 8 synthetic identities, verified lease count, 0 sessions");await c.end()'

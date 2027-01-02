@@ -1,0 +1,65 @@
+import {createServer} from 'node:https'
+import {chromium} from 'playwright-core'
+import assert from 'node:assert/strict'
+import {readFileSync} from 'node:fs'
+export async function setup(c,lease){
+ await c.query(readFileSync('../../apps/invite/020-owner.sql','utf8'))
+ await c.query("set search_path=ossoolli_preview,public")
+ for(const sql of [
+ "insert into properties select gen_random_uuid(),workspace_id,owner_user from contracts where id=$1",
+ "insert into contracts select gen_random_uuid(),c.workspace_id,c.owner_user,c.tenant_user,0,p.id from contracts c join properties p using(workspace_id) where c.id=$1",
+ "insert into accounting_periods select id,'2027-01-01' from contracts where id=$1",
+ "insert into units select property_id,property_id from contracts where id=$1",
+ "insert into contract_versions select id,1,property_id,property_id,'2019-01-01' from contracts where id=$1",
+ "insert into approvals select id,id,1,'mandate',now(),owner_user from contracts where id=$1",
+ "insert into bank_mandates(contract_id,version,approval,basis_points,cap_fils,valid_from,valid_until,status,owner_user) select id,1,id,1000,null,'2019-01-01','2027-12-31','mock_active',owner_user from contracts where id=$1",
+ "insert into bank_lines select 'MOCK-in',id,1,owner_user,'credit',200000,now(),'2027-01-01' from contracts where id=$1",
+ "insert into ledger(contract_id,version,due_on,kind,fils,source_ref) values($1,1,'2027-01-01','charge',500000,'MOCK-charge')",
+ "insert into ledger(contract_id,version,due_on,kind,fils,source_ref,bank_ref) values($1,1,'2027-01-01','payment',200000,'MOCK-pay','MOCK-in')"
+ ])await c.query(sql,[lease])
+ await c.query("reset search_path; notify pgrst,'reload schema'")
+}
+export async function browser(go,data,own,other,check){
+ let saved
+ const tls=name=>readFileSync(process.env.TLS_DIR+'/'+name)
+ const server=createServer({key:tls('key'),cert:tls('cert')},async(req,res)=>{
+   let body=''
+   for await(const chunk of req)body+=chunk
+   const from=req.headers.origin===origin?'https://invite.invalid':req.headers.origin||'null'
+   const response=await go(req.url,req.headers.cookie||'',req.method==='POST'?Object.fromEntries(new URLSearchParams(body)):undefined,from)
+   if(response.status===303)saved=response.headers.get('set-cookie').split(';')[0]
+   res.writeHead(response.status,Object.fromEntries(response.headers))
+   res.end(await response.text())
+ })
+ await new Promise(r=>server.listen(0,'127.0.0.1',r))
+ const origin='https://127.0.0.1:'+server.address().port
+ const b=await chromium.launch({executablePath:process.env.CHROMIUM})
+ try{
+ const p=await b.newPage({ignoreHTTPSErrors:true,viewport:{width:360,height:800}})
+ p.on('response',r=>console.log(new URL(r.url()).pathname.split('/')[1],r.status()))
+ await p.goto(origin)
+ for(const [key,v] of Object.entries(data))await p.locator('[name='+key+']').fill(v)
+ await p.getByRole('button',{name:'دخول'}).click()
+ await p.waitForURL('**/portal',{timeout:6000})
+ await check(saved.split("=")[1])
+ assert.equal((await go('/statement/'+other,saved)).status,404)
+ assert.equal((await go('/statement/'+own)).status,401)
+ for(const [width,height] of [[360,800],[390,844],[1440,900]]){
+   await p.setViewportSize({width,height})
+   await p.reload()
+   for(const path of ['portal','statement']){
+     if(path==='statement')await p.locator('a[href="/statement/'+own+'"]').click()
+     await p.locator('main').waitFor()
+     const t=await p.innerText('body')
+     for(const value of ['500.000','200.000','300.000'])assert.ok(t.includes(value),path+value)
+     assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false)
+     await p.screenshot({path:'owner-'+path+'-'+width+'.png',fullPage:true})
+   }
+   await p.getByText('العودة للمحفظة').click()
+ }
+ await p.getByRole('button',{name:'خروج'}).click()
+ await p.getByText('انتهت الجلسة').waitFor()
+ assert.equal((await go('/portal',saved)).status,401)
+ console.log('PASS owner browser, statement, cross account, replay')
+ }finally{await b.close();server.close()}
+}

@@ -4,7 +4,7 @@ on:
   pull_request:
     branches: [main]
   push:
-    branches: [review/release-candidate, review/dashboard-v2, review/state-machines-018, review/pilot-admission, review/isolated-totp]
+    branches: [review/release-candidate, review/dashboard-v2, review/state-machines-018, review/pilot-admission, review/isolated-totp, review/owner-020]
 
 permissions:
   contents: read
@@ -86,9 +86,14 @@ jobs:
           tar xf auth.tar.xz -C "$AUTH_DIR" auth migrations
           PG_BINDIR="$(pg_config --bindir)" bash auth-local.sh
           INVITE_TEST=1 PG_BINDIR="$(pg_config --bindir)" bash auth-local.sh
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: synthetic-owner
+          path: tools/lead-review/owner-*.png
+          if-no-files-found: error
 
   state-review:
-    if: github.ref == 'refs/heads/review/state-machines-018' || github.ref == 'refs/heads/review/pilot-admission' || github.ref == 'refs/heads/review/isolated-totp'
+    if: github.ref == 'refs/heads/review/state-machines-018' || github.ref == 'refs/heads/review/pilot-admission' || github.ref == 'refs/heads/review/isolated-totp' || github.ref == 'refs/heads/review/owner-020'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:

@@ -1,8 +1,11 @@
+import {matrix} from "./owner-matrix.mjs"
+import {setup,browser} from "./owner-test.mjs"
 import {run} from '../../apps/invite/worker.mjs'
 import {createHmac} from 'node:crypto'
 import assert from 'node:assert/strict'
 export async function pilot(users,send,c){
  const list=users,origin='https://invite.invalid'
+ await setup(c,users[0].lease)
  const auth=async(path,body,token)=>{
    const r=await send('https://local.supabase.co/auth/v1'+path,{method:'POST',headers:{'Content-Type':'application/json',...(token?{Authorization:'Bearer '+token}:{})},body:JSON.stringify(body)})
    const data=r.status===204?{}:await r.json()
@@ -38,6 +41,8 @@ export async function pilot(users,send,c){
  await Promise.all(list.map(async(u,i)=>{
    const {email,password}=u
    const t=(await auth('/token?grant_type=password',{email,password})).access_token
+   const check=t=>matrix(u,t,[list[0].lease,list[6].lease],send)
+   await check(t)
    assert.equal((await go('/portal','__Host-pilot='+t)).status,401)
    for(const relation of ['preview_accounts','preview_leases']){
      const denied=await send('https://local.supabase.co/rest/v1/'+relation,{headers:{Authorization:'Bearer '+t}})
@@ -54,6 +59,7 @@ export async function pilot(users,send,c){
      const challenge=await auth(path+'/challenge',{},token)
      const verified=await auth(path+'/verify',{challenge_id:challenge.id,code:data.otp},token)
      const t2=verified.access_token
+     await check(t2)
      assert.equal((await rpc(t2)).status,200)
      await c.query("update ossoolli_public.desk_members set active=false where actor=$1",[u.uid])
      assert.equal((await rpc(t2)).status,403)
@@ -62,9 +68,11 @@ export async function pilot(users,send,c){
      return
    }
    assert.equal((await go('/session','',{...data,role:'admin'})).status,401)
+   if(i===0)return browser(go,data,list[0].lease,list[6].lease,check)
    const r=await go('/session','',data)
    assert.equal(r.status,303,u.kind+' MFA '+r.status)
    const cookie=r.headers.get('set-cookie').split(';')[0]
+   await check(cookie.split("=")[1])
    const view=await go('/portal',cookie)
    assert.equal(view.status,200)
    const page=await view.text()
