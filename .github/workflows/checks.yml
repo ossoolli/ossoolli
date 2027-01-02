@@ -72,7 +72,7 @@ jobs:
         with:
           path: pilot
           persist-credentials: false
-          ref: a4743266904c330307891ecb651d87c01325b7b4
+          ref: 63f9c95dfbe3cb46fab2ae598fbd95bfa6e78b80
           sparse-checkout-cone-mode: false
           sparse-checkout: |
             /docs/hq/counts.json
@@ -100,7 +100,9 @@ jobs:
           curl -fsSL https://github.com/supabase/auth/releases/download/v2.201.0/auth-v2.201.0-amd64.tar.xz -o auth.tar.xz
           echo '6a2110cdb80b5931993e9def0c01c0e844d4aa5eef70753343d336c1dd87e63c  auth.tar.xz' | sha256sum -c -
           tar xf auth.tar.xz -C "$AUTH_DIR" auth migrations
-          INVITE_TEST=1 bash auth-local.sh
+          INVITE_TEST=1 PILOT_SHA="$(git rev-parse HEAD)" bash auth-local.sh
+          test -s RUN-05.json
+          sha256sum RUN-05.json owner-*.png tenant-*.png
           test "$(ls owner-*.png | wc -l)" = 6
           test "$(ls tenant-*.png | wc -l)" = 4
       - uses: actions/upload-artifact@v7.0.2
@@ -109,5 +111,6 @@ jobs:
           path: |
             pilot/tools/lead-review/owner-*.png
             pilot/tools/lead-review/tenant-*.png
+            pilot/tools/lead-review/RUN-05.json
           if-no-files-found: error
           retention-days: 7
