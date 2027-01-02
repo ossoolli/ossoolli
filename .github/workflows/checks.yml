@@ -4,7 +4,7 @@ on:
   pull_request:
     branches: [main]
   push:
-    branches: [review/release-candidate, review/dashboard-v2, review/state-machines-018, review/pilot-admission, review/isolated-totp, review/owner-020]
+    branches: [review/release-candidate, review/dashboard-v2, review/state-machines-018, review/pilot-admission, review/isolated-totp, review/owner-020, review/tenant-023]
 
 permissions:
   contents: read
@@ -94,7 +94,7 @@ jobs:
           sha256sum tools/lead-review/owner-*.png
 
   state-review:
-    if: github.ref == 'refs/heads/review/state-machines-018' || github.ref == 'refs/heads/review/pilot-admission' || github.ref == 'refs/heads/review/isolated-totp' || github.ref == 'refs/heads/review/owner-020'
+    if: github.ref == 'refs/heads/review/state-machines-018' || github.ref == 'refs/heads/review/pilot-admission' || github.ref == 'refs/heads/review/isolated-totp' || github.ref == 'refs/heads/review/owner-020' || github.ref == 'refs/heads/review/tenant-023'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:

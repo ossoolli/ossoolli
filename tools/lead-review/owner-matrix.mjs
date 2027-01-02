@@ -14,7 +14,26 @@ export async function matrix(u,token,ids,send){
   for(const invited of [true,false])for(const member of [true,false]){
    await c.query('begin')
    if(!invited)assert.equal((await c.query('update ossoolli_preview.pilot_invites set expires_at=now() where actor=$1',[u.uid])).rowCount,1)
-   if(!member)assert.equal((await c.query(u.kind==='desk'?'update ossoolli_public.desk_members set active=false where actor=$1':'delete from ossoolli_preview.membership where user_id=$1',[u.uid])).rowCount,1)
+   if(!member)assert.equal((await c.query(u.kind==='desk'?'update ossoolli_public.desk_members set active=false where actor=$1':'delete from ossoolli_preview.membership where user_id=$1 and workspace_id=(select workspace from ossoolli_preview.pilot_invites where actor=$1)',[u.uid])).rowCount,1)
+   // Test all lifecycle states for the supported tenant grant type.
+   if(u.kind==='tenant')for(const state of ['pending','active','suspended','revoked']){
+    await c.query('savepoint application_state')
+    await c.query(`insert into ossoolli_preview.applications(id,holder,workspace,requested_by,kind,state,reviewer)
+     select gen_random_uuid(),actor,workspace,actor,'tenant',$2,case when $2='pending' then null else gen_random_uuid() end
+     from ossoolli_preview.pilot_invites where actor=$1`,[u.uid,state])
+    await c.query("select set_config('request.jwt.claims',$1,true)",[JSON.stringify(jwt)])
+    await c.query('set local role authenticated')
+    for(const [index,id] of ids.entries()){
+     const ok=jwt.aal==='aal2'&&member&&invited&&state==='active'&&u.area===index
+     const result=await c.query(`select public.tenant_due($1) is not null as due,
+       exists(select from public.preview_leases where id=$1) as lease,
+       exists(select from public.tenant_receipts($1)) as receipt,
+       exists(select from public.owner_cards where id=$1) as owner`,[id])
+     assert.deepEqual(result.rows[0],{due:ok,lease:ok,receipt:ok&&index===0,owner:false})
+     console.log('tenant.access',u.area,index,state,member,invited,jwt.aal,ok)
+    }
+    await c.query('rollback to application_state')
+   }
    await c.query("select set_config('request.jwt.claims',$1,true)",[JSON.stringify(jwt)])
    await c.query('set local role authenticated')
    assert.equal((await c.query('select not rolsuper and not rolbypassrls as safe from pg_roles where rolname=current_user')).rows[0].safe,true)

@@ -8,6 +8,7 @@ export async function setup(c,lease){
  await c.query(readFileSync('../../apps/invite/020-owner.sql','utf8'))
  await c.query(readFileSync('../../apps/invite/021-allocated.sql','utf8'))
  await c.query(readFileSync('../../apps/invite/022-audit.sql','utf8'))
+ await c.query(readFileSync('../../apps/invite/023-access.sql','utf8'))
  await c.query("grant usage on schema storage to authenticated;grant select on storage.objects to authenticated;insert into storage.objects values('ossoolli-preview','drafts.json')")
  await c.query("set search_path=ossoolli_preview,public")
  for(const sql of [
@@ -114,5 +115,46 @@ export async function activate(a,password,send,otp,width){
   for(const value of [a.email,password,secret,token,a.hashed_token])assert.ok(!logs.join(' ').includes(value))
   console.log('PASS invitation browser, expiry, replay, setup denied, console and URL privacy',width)
   return {secret,enrolled}
+ }finally{await b.close();server.close()}
+}
+
+export async function tenantBrowser(go,data,own,other,check,send){
+ let fault=false
+ const {server,origin,replayCookie}=await loopback((path,...args)=>{
+   if(fault&&path==='/receipt/'+own){
+    fault=false
+    return go(path,...args,{INJECT_TEST_FAILURE:true})
+   }
+   return go(path,...args)
+ })
+ const b=await chromium.launch({executablePath:process.env.CHROMIUM})
+ try{
+  const p=await b.newPage({ignoreHTTPSErrors:true,viewport:{width:390,height:844}})
+  p.setDefaultTimeout(6500)
+  await p.goto(origin)
+  for(const [k,v] of Object.entries(data))await p.locator('[name='+k+']').fill(v)
+  await p.locator('button').click()
+  await p.waitForURL('**/portal')
+  const cookie=replayCookie()
+  await check(cookie.split('=')[1])
+  for(const path of ['/statement/'+own,'/receipt/'+other])assert.equal((await go(path,cookie)).status,404)
+  for(const [width,height] of [[390,844],[1440,900]]){
+   await p.setViewportSize({width,height})
+   await p.reload()
+   assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false)
+   await p.screenshot({path:'tenant-portal-'+width+'.png',fullPage:true})
+   fault=true
+   await p.locator('a[href="/receipt/'+own+'"]').click()
+   await p.getByText('إعادة المحاولة').click()
+   const t=await p.innerText('main')
+   assert.ok(t.includes('500.000')&&t.includes('200.000')&&!/عمولة|fee|bank_ref|مالك|@example/.test(t))
+   assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false)
+   await p.screenshot({path:'tenant-receipt-'+width+'.png',fullPage:true})
+   await p.getByText('العودة للعقود').click()
+  }
+  await p.getByRole('button',{name:'خروج'}).click()
+  await p.getByText('انتهت الجلسة').waitFor()
+  assert.equal((await go('/receipt/'+own,cookie)).status,401)
+  console.log('PASS tenant browser receipt + retry + isolation + replay')
  }finally{await b.close();server.close()}
 }
