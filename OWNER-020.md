@@ -13,3 +13,9 @@ Base b158ecb (PR43). Keep the public site on its own branch. No deployment or st
 | Quality | [Workflow](.github/workflows/checks.yml) run lead-review auth-local.sh with INVITE_TEST=1 and prerequisites in workflow. Six PNGs in synthetic-owner, widths 360/390/1440. [Cold restore](tools/lead-review/auth-local.sh) checks counts only. No hosted performance or cloud recovery claim. |
 
 Rollback by discarding this review worktree and temporary cluster. No cloud DDL. External release remains gated on HTTPS with Access, protected alternate routes, real revocation checks, privacy approval and separate release review.
+
+## Additional checks
+
+The legacy pilot exposed contract IDs to management. A negative browser-handler assertion failed before 020 restrictions. With 020, legal and admin get a locked page and no rows across five direct REST views each. No per-case delegation is enabled. The review also disables access to preview-bucket drafts and decision/request writes. Storage HTTP was not tested. Existing audit_events has no payload column.
+
+Run [race.sh](tools/lead-review/race.sh) from tools/lead-review after installing the dependencies pinned in CI. This supersedes the old interactive concurrency command for this branch. Local PostgreSQL 17.12, two clients, observed lock waits and P0001 with specific messages for over-allocation, closure and conflicting split. Synthetic only. CI verifies six files and prints hashes. Screenshots delivered separately.

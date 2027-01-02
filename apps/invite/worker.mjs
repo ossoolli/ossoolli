@@ -65,6 +65,7 @@ async function run(req,e,send){
    if(post){keep=true;return html(303,'',{Location:'/portal','Set-Cookie':cookie(token)})}
    if(a.role==='owner')return await owner(p,call,html)
    if(p!=='/portal')return html(404)
+   if(['legal','admin'].includes(a.role))return html(200,'<h1>بوابة '+names[a.role]+'</h1><p>الوصول إلى السجلات مغلق في هذه التجربة.</p><form method=post action="/logout"><button>خروج</button></form>')
    const leases=await call('/rest/v1/preview_leases?select=id&order=id&limit=50')
    requireOK(Array.isArray(leases)&&leases.every(x=>/^[a-f0-9-]{36}$/.test(x.id)))
    return html(200,'<h1>بوابة '+names[a.role]+'</h1><h2>العقود المتاحة · أول ٥٠</h2>'+ (leases.map(x=>'<p><code>'+x.id+'</code></p>').join('')||'<p>لا توجد عقود متاحة.</p>')+'<form method=post action="/logout"><button>خروج</button></form>')

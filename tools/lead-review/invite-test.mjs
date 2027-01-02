@@ -76,7 +76,15 @@ export async function pilot(users,send,c){
    const view=await go('/portal',cookie)
    assert.equal(view.status,200)
    const page=await view.text()
-   assert.ok(page.includes(list[i>=6?6:0].lease)&&!page.includes(list[i>=6?0:6].lease))
+   if(['admin','legal'].includes(u.kind)){
+     const token=cookie.split('=')[1]
+     assert.ok(!page.includes(list[0].lease))
+     for(const view of ['preview_leases','preview_statements','preview_adjustments','preview_receipts','preview_issued']){
+       const res=await send('https://local.supabase.co/rest/v1/'+view,{headers:{Authorization:'Bearer '+token}})
+       assert.equal(res.status,200)
+       assert.deepEqual(await res.json(),[])
+     }
+   }else assert.ok(page.includes(list[i>=6?6:0].lease)&&!page.includes(list[i>=6?0:6].lease))
    const wrong={...invites[i],role:u.kind==='admin'?'owner':'admin'}
    assert.equal((await go('/portal',cookie,null,origin,{INVITES:JSON.stringify([wrong])})).status,401)
    assert.equal((await go('/portal',cookie,null,origin,{INVITES:'[]'})).status,401)

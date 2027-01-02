@@ -1,15 +1,17 @@
 // Local disposable Postgres only. Loopback only.
-import pg from 'pg'
+import {createRequire} from 'node:module'
+const pg=createRequire(new URL('../../../tools/lead-review/package.json',import.meta.url))('pg')
 import fs from 'node:fs'
 import assert from 'node:assert/strict'
-const root=process.cwd()+'/isolated'
+const root=process.env.REVIEW_DATA
+assert.equal(process.env.REVIEW_ONLY,'isolated')
 assert.ok(fs.existsSync(root+'/PG_VERSION'))
 assert.ok(process.env.PGPASSWORD)
-const open=async()=>{const c=new pg.Client({host:'127.0.0.1',port:5432,database:'postgres',user:process.env.USER||'agent'});await c.connect();return c}
+const open=async()=>{const c=new pg.Client({host:'127.0.0.1',port:56435,database:'postgres',user:process.env.USER||'agent'});await c.connect();return c}
 const a=await open(),b=await open()
 try{
  assert.equal((await a.query('show data_directory')).rows[0].data_directory,root)
- await a.query(`create role anon;create role authenticated;create schema auth; create table auth.users(id uuid primary key);
+ await a.query(`create role authenticator;create role service_role;create role anon;create role authenticated;create schema auth; create table auth.users(id uuid primary key);
  create table auth.sessions(id uuid,user_id uuid,not_after timestamptz);create function auth.jwt() returns jsonb language sql as $$select null::jsonb$$;
  create function auth.uid() returns uuid language sql as $$select null::uuid$$;
  create schema storage;create table storage.objects(bucket_id text,name text);create table storage.buckets(id text primary key,name text,public boolean);`)
@@ -31,7 +33,7 @@ try{
   await a.query('begin')
   if(n===2)await a.query(pay(1))
   else await a.query("insert into period_closures(contract_id,version,period) values('"+c+"',1,'2020-01-01')")
-  const contender=b.query(pay(n)).then(()=>'',e=>e.message)
+  const contender=b.query(pay(n)).then(()=>'',e=>e.code+':'+e.message)
   for(let i=0;i<40;i++){
    const result=await a.query('select cardinality(pg_blocking_pids($1)) as blocked',[b.processID])
    if(result.rows[0].blocked>0)break
@@ -39,7 +41,7 @@ try{
    await new Promise(r=>setTimeout(r,10))
   }
   await a.query('set constraints all immediate;commit')
-  assert.match(await contender,n===2?/allocation exceeds balance/:/PERIOD_CLOSED/)
+  assert.match(await contender,n===2?/^P0001:allocation exceeds balance/:/^P0001:PERIOD_CLOSED/)
  }
  const row=(await a.query('select received,fee,expected_net from issued_statements')).rows
  assert.deepEqual(row,[{received:'300000',fee:'30000',expected_net:'270000'}])
@@ -52,7 +54,7 @@ try{
  await a.query('begin')
  const first=crypto.randomUUID()
  await split(a,first)
- const late=split(b,crypto.randomUUID()).then(()=>'',e=>e.message)
+ const late=split(b,crypto.randomUUID()).then(()=>'',e=>e.code+':'+e.message)
  for(let n=0;n<50;n++){
   const {rows}=await a.query('select cardinality(pg_blocking_pids($1)) as blocked',[b.processID])
   if(rows[0].blocked>0)break
@@ -60,7 +62,7 @@ try{
   await new Promise(r=>setTimeout(r,10))
  }
  await a.query('set constraints all immediate;commit')
- assert.match(await late,/ALLOCATION_EXCEEDS_TRANSACTION/)
+ assert.match(await late,/^P0001:ALLOCATION_EXCEEDS_TRANSACTION/)
  await split(b,first)
  assert.equal((await a.query("select remaining_credit('MOCK-2') as n")).rows[0].n,'200000')
  assert.equal((await a.query("select count(*) from adjustments")).rows[0].count,'1')
