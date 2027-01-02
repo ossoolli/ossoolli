@@ -10,6 +10,8 @@ export async function pilot(users,send,c){
  await setup(c,users[0].lease)
  await legal(c,list)
  await c.query((await import('node:fs')).readFileSync('../../apps/invite/025-session-security.sql','utf8'))
+ await c.query((await import("node:fs")).readFileSync("cases-local.sql","utf8"))
+ await c.query("notify pgrst, 'reload schema'")
  const auth=async(path,body,token)=>{
    const r=await send('https://local.supabase.co/auth/v1'+path,{method:'POST',headers:{'Content-Type':'application/json',...(token?{Authorization:'Bearer '+token}:{})},body:JSON.stringify(body)})
    const data=r.status===204?{}:await r.json()
@@ -23,7 +25,7 @@ export async function pilot(users,send,c){
  for(const [i,u] of list.entries()){
    const {email,password}=u
    if(u.enrolled){
-     invites.push({id:u.uid,email,role:u.kind,factor:u.enrolled,scope:i<6?'A':'B',until:new Date(Date.now()+480000).toISOString()})
+     invites.push({id:u.uid,email,role:u.kind,factor:u.enrolled,scope:i<6?'A':'B',until:new Date(Date.now()+540000).toISOString()})
      continue
    }
    const t=(await auth('/token?grant_type=password',{email,password})).access_token
@@ -33,7 +35,7 @@ export async function pilot(users,send,c){
    u.secret=f.totp.secret
    const verified=await auth(p+'/verify',{challenge_id:challenge.id,code:otp(u.secret)},t)
    await auth('/logout?scope=local',{},verified.access_token)
-   invites.push({id:u.uid,email,role:u.kind,factor:f.id,scope:['owner','tenant'].includes(u.kind)?i>=6?'B':'A':null,until:new Date(Date.now()+480000).toISOString()})
+   invites.push({id:u.uid,email,role:u.kind,factor:f.id,scope:['owner','tenant'].includes(u.kind)?i>=6?'B':'A':null,until:new Date(Date.now()+540000).toISOString()})
  }
  for(const a of invites)await c.query("insert into ossoolli_preview.pilot_invites(actor,factor,role_name,workspace,scope,expires_at) values($1,$2,$3,(select workspace_id from ossoolli_preview.membership where user_id=$1),$4,$5)",[a.id,a.factor,a.role,a.scope,a.until])
  env.INVITES=JSON.stringify(invites)

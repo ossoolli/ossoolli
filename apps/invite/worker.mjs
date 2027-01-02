@@ -1,3 +1,4 @@
+import {cases} from './cases.mjs'
 import {tenant} from "./tenant.mjs"
 import {enroll} from "./enroll.mjs"
 import {owner} from "./owner.mjs"
@@ -94,6 +95,7 @@ async function run(req,e,send){
    if(p.startsWith('/receipt/')||p.startsWith('/receipt-file/'))return html(404)
    if(a.role==='owner')return await owner(p,call,html)
    if(p!=='/portal')return html(404)
+   if(e.CASE_LAB==='synthetic'&&origin==='https://invite.invalid'&&['legal','admin'].includes(a.role))return await cases(a.role,call,html)
    if(['legal','admin'].includes(a.role))return html(200,'<h1>بوابة '+names[a.role]+'</h1><p>الوصول إلى السجلات مغلق في هذه التجربة.</p><form method=post action="/logout"><button>خروج</button></form>')
    const leases=await call('/rest/v1/preview_leases?select=id&order=id&limit=50')
    requireOK(Array.isArray(leases)&&leases.every(x=>/^[a-f0-9-]{36}$/.test(x.id)))

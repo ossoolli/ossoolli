@@ -1,7 +1,9 @@
+import {caseJourney} from './case-journey.mjs'
 import assert from 'node:assert/strict'
 import {randomUUID} from 'node:crypto'
 export async function security(c,list,login,reviewer,first,go,rpc){
  const owner=await login(list[0])
+ await caseJourney(c,list,login,reviewer,owner,go,rpc)
  const claim=x=>JSON.parse(Buffer.from(x.split('.')[1],'base64url'))
  const target=claim(owner).session_id
  const block=(cookie,id)=>rpc(cookie,'block_pilot_session',{target:id})
