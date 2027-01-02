@@ -1,3 +1,4 @@
+import "./finance-test.mjs"
 import {legal} from './legal-check.mjs'
 import {lifecycle} from './lifecycle.mjs'
 import {matrix,verifyCoverage} from "./owner-matrix.mjs"
@@ -92,6 +93,14 @@ export async function pilot(users,send,c){
        assert.deepEqual(await res.json(),[])
      }
    }else assert.ok(page.includes(list[i>=6?6:0].lease)&&!page.includes(list[i>=6?0:6].lease))
+   if(['finance','admin','legal'].includes(u.kind)){
+     const trial=await go('/portal',cookie,undefined,origin,{CASE_LAB:'synthetic'})
+     assert.equal(trial.status,200)
+     const summary=await trial.text()
+     for(const value of ['المطابقة المالية','500.000','200.000','300.000'])assert.equal(summary.includes(value),u.kind==='finance',u.kind+' '+value)
+     assert.ok(!summary.includes(list[0].lease)&&!summary.includes(list[6].lease))
+     if(u.kind==='finance')console.log('PASS local finance summary from scoped PostgREST, no identifiers')
+   }
    const wrong={...invites[i],role:u.kind==='admin'?'owner':'admin'}
    assert.equal((await go('/portal',cookie,null,origin,{INVITES:JSON.stringify([wrong])})).status,401)
    assert.equal((await go('/portal',cookie,null,origin,{INVITES:'[]'})).status,401)
