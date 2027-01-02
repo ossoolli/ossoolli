@@ -4,7 +4,7 @@ on:
   pull_request:
     branches: [main]
   push:
-    branches: [review/release-candidate, review/dashboard-v2, review/state-machines-018, review/pilot-admission, review/isolated-totp, review/owner-020]
+    branches: [review/release-candidate, review/dashboard-v2, review/state-machines-018, review/pilot-admission, review/isolated-totp, review/owner-020, review/tenant-023]
 
 permissions:
   contents: read
@@ -87,14 +87,27 @@ jobs:
           echo '6a2110cdb80b5931993e9def0c01c0e844d4aa5eef70753343d336c1dd87e63c  auth.tar.xz' | sha256sum -c -
           tar xf auth.tar.xz -C "$AUTH_DIR" auth migrations
           PG_BINDIR="$(pg_config --bindir)" bash auth-local.sh
-          INVITE_TEST=1 PG_BINDIR="$(pg_config --bindir)" bash auth-local.sh
+          INVITE_TEST=1 PILOT_SHA="$(git rev-parse HEAD)" PG_BINDIR="$PWD/node_modules/@embedded-postgres/linux-x64/native/bin" bash auth-local.sh
+          test -s RUN-05.json
+          test -s matrix.json
       - name: Verify synthetic-owner screenshot set
         run: |
           test "$(find tools/lead-review -name 'owner-*.png' | wc -l)" = 6
-          sha256sum tools/lead-review/owner-*.png
+          test "$(find tools/lead-review -name 'tenant-*.png' | wc -l)" = 4
+          sha256sum tools/lead-review/{owner-*.png,tenant-*.png,RUN-05.json,matrix.json}
+      - uses: actions/upload-artifact@v7.0.2
+        with:
+          name: RUN-05-${{ github.sha }}
+          path: |
+            tools/lead-review/RUN-05.json
+            tools/lead-review/matrix.json
+            tools/lead-review/tenant-*.png
+            tools/lead-review/owner-*.png
+          if-no-files-found: error
+          retention-days: 7
 
   state-review:
-    if: github.ref == 'refs/heads/review/state-machines-018' || github.ref == 'refs/heads/review/pilot-admission' || github.ref == 'refs/heads/review/isolated-totp' || github.ref == 'refs/heads/review/owner-020'
+    if: github.ref == 'refs/heads/review/state-machines-018' || github.ref == 'refs/heads/review/pilot-admission' || github.ref == 'refs/heads/review/isolated-totp' || github.ref == 'refs/heads/review/owner-020' || github.ref == 'refs/heads/review/tenant-023'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:

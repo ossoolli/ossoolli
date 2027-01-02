@@ -33,10 +33,10 @@ assert.equal(signup.status,422)
 for(const kind of ['owner','tenant','finance','legal','admin','desk','owner','tenant']){
  const email=id()+'@example.invalid',password=id(),a=await provision(email,'invite')
  let first
- if(process.env.INVITE_TEST==='1'&&kind==='owner'){
+ if(process.env.INVITE_TEST==='1'&&['owner','tenant'].includes(kind)){
    const {activate}=await import('./owner-test.mjs')
    const {otp}=await import('./invite-test.mjs')
-   first=await activate(a,password,send,otp,users.length?1440:390)
+   first=await activate(a,password,send,otp,users.length>=6?1440:390)
  }else{
  const activation=await api(email,'/activate','',{password,type:'invite',token_hash:a.hashed_token})
  assert.equal(activation.status,303,'activation')

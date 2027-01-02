@@ -43,5 +43,5 @@ if [[ ${INVITE_TEST:-} == 1 ]];then node restore.mjs snapshot;fi
 "$b/pg_ctl" -D "$REVIEW_DATA" stop
 cp -a "$REVIEW_DATA" "$d/restore"
 "$b/pg_ctl" -D "$d/restore" -l "$d/recovery.log" -o "-k '' -h 127.0.0.1 -p 56431" start
-node --input-type=module -e 'import pg from "pg";import assert from "node:assert/strict";const c=new pg.Client();await c.connect();const r=await c.query("select (select count(*) from auth.users) as users,(select count(*) from ossoolli_preview.contracts) as leases,(select count(*) from auth.sessions) as sessions");assert.deepEqual(r.rows[0],{users:"8",leases:process.env.INVITE_TEST?"4":"2",sessions:"0"});console.log("PASS cold restore: 8 synthetic identities, verified lease count, 0 sessions");await c.end()'
+node --input-type=module -e 'import pg from "pg";import assert from "node:assert/strict";const c=new pg.Client();await c.connect();const r=await c.query("select (select count(*) from auth.users) as users,(select count(*) from ossoolli_preview.contracts) as leases,(select count(*) from auth.sessions) as sessions");assert.deepEqual(r.rows[0],{users:"8",leases:process.env.INVITE_TEST?"5":"2",sessions:"0"});console.log("PASS cold restore: 8 synthetic identities, verified lease count, 0 sessions");await c.end()'
 if [[ ${INVITE_TEST:-} == 1 ]];then node restore.mjs verify;fi
