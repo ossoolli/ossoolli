@@ -68,7 +68,7 @@ export async function pilot(users,send,c){
      return
    }
    assert.equal((await go('/session','',{...data,role:'admin'})).status,401)
-   if(i===0)return browser(go,data,list[0].lease,list[6].lease,check)
+   if(i===0)return browser(go,data,list[0].lease,list[6].lease,check,send)
    const r=await go('/session','',data)
    assert.equal(r.status,303,u.kind+' MFA '+r.status)
    const cookie=r.headers.get('set-cookie').split(';')[0]

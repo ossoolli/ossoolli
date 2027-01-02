@@ -4,6 +4,7 @@ import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 export async function setup(c,lease){
  await c.query(readFileSync('../../apps/invite/020-owner.sql','utf8'))
+ await c.query(readFileSync('../../apps/invite/021-allocated.sql','utf8'))
  await c.query("set search_path=ossoolli_preview,public")
  for(const sql of [
  "insert into properties select gen_random_uuid(),workspace_id,owner_user from contracts where id=$1",
@@ -19,7 +20,7 @@ export async function setup(c,lease){
  ])await c.query(sql,[lease])
  await c.query("reset search_path; notify pgrst,'reload schema'")
 }
-export async function browser(go,data,own,other,check){
+export async function browser(go,data,own,other,check,send){
  let saved
  const tls=name=>readFileSync(process.env.TLS_DIR+'/'+name)
  const server=createServer({key:tls('key'),cert:tls('cert')},async(req,res)=>{
@@ -60,6 +61,9 @@ export async function browser(go,data,own,other,check){
  await p.getByRole('button',{name:'خروج'}).click()
  await p.getByText('انتهت الجلسة').waitFor()
  assert.equal((await go('/portal',saved)).status,401)
+ const replay=await send('https://local.supabase.co/rest/v1/owner_cards?select=id',{headers:{Authorization:'Bearer '+saved.split('=')[1]}})
+ assert.equal(replay.status,200)
+ assert.deepEqual(await replay.json(),[])
  console.log('PASS owner browser, statement, cross account, replay')
  }finally{await b.close();server.close()}
 }

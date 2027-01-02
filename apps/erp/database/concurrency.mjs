@@ -16,6 +16,7 @@ try{
  create function auth.uid() returns uuid language sql as $$select null::uuid$$;
  create schema storage;create table storage.objects(bucket_id text,name text);create table storage.buckets(id text primary key,name text,public boolean);`)
  for(const name of fs.readdirSync('database').filter(n=>/^\d+.*sql$/.test(n)).sort())await a.query(fs.readFileSync('database/'+name,'utf8'))
+ await a.query(fs.readFileSync('../invite/021-allocated.sql','utf8'))
  const c=crypto.randomUUID()
  await a.query(`set search_path=ossoolli_preview,public;
  insert into properties values('${c}','${c}','${c}');
@@ -29,6 +30,22 @@ try{
  insert into ledger(contract_id,version,due_on,kind,fils,source_ref) values('${c}',1,'2020-01-01','charge',500000,'MOCK-due');`)
  await b.query("set search_path=ossoolli_preview,public;set statement_timeout='5s'")
  const pay=n=>"insert into ledger(contract_id,version,due_on,kind,fils,source_ref,bank_ref) values('"+c+"',1,'2020-01-01','payment',300000,'MOCK-event-"+n+"','MOCK-"+n+"')"
+ // Separate roll-back fixture. A charge cannot disappear beneath a payment.
+ await a.query('begin')
+ let prior=0n
+ for(const n of [1,2]){
+  await a.query(pay(n).replace('300000,','5,'))
+  const {rows:[row]}=await a.query('select fee,paid from owner_statement')
+  assert.equal(BigInt(row.paid),5n*BigInt(n))
+  assert.equal(BigInt(row.fee)-prior,n===1?1n:0n)
+  prior=BigInt(row.fee)
+ }
+ const undo=`insert into ledger(contract_id,version,due_on,kind,fils,source_ref,reverses)
+   select contract_id,version,due_on,'reversal',fils,'MOCK-undo',id from ledger where kind='charge'`
+ await assert.rejects(a.query(undo),{code:'P0001',message:'REVERSE_ALLOCATIONS_FIRST'})
+ await a.query('rollback')
+ await a.query('begin');assert.equal((await a.query(undo)).rowCount,1);await a.query('rollback')
+ console.log('Cumulative 5 + 5, fee increments 1 + 0, allocated reversal rejected PASS')
  for(const n of [2,3]){
   await a.query('begin')
   if(n===2)await a.query(pay(1))
