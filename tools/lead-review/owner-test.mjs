@@ -137,7 +137,7 @@ export async function tenantBrowser(go,data,own,other,check,send){
   await p.waitForURL('**/portal')
   const cookie=replayCookie()
   await check(cookie.split('=')[1])
-  for(const path of ['/statement/'+own,'/receipt/'+other])assert.equal((await go(path,cookie)).status,404)
+  for(const path of ['/statement/'+own,'/receipt/'+other,'/receipt-file/'+other])assert.equal((await go(path,cookie)).status,404)
   for(const [width,height] of [[390,844],[1440,900]]){
    await p.setViewportSize({width,height})
    await p.reload()
@@ -150,11 +150,24 @@ export async function tenantBrowser(go,data,own,other,check,send){
    assert.ok(t.includes('500.000')&&t.includes('200.000')&&!/عمولة|fee|bank_ref|مالك|@example/.test(t))
    assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false)
    await p.screenshot({path:'tenant-receipt-'+width+'.png',fullPage:true})
+   const [file]=await Promise.all([p.waitForEvent('download'),p.getByText('تنزيل الإيصالات التجريبية').click()])
+   const contents=readFileSync(await file.path(),'utf8')
+   assert.ok(contents.includes('200.000')&&!/مالك|عمولة|fee|@|bank_ref/.test(contents))
+   await file.delete()
+   const result=await p.request.get(origin+'/receipt-file/'+own)
+   assert.equal(result.status(),200)
+   assert.match(result.headers()['cache-control'],/private, no-store/)
+   assert.equal(result.headers()['cdn-cache-control'],'no-store')
+   assert.equal(result.headers()['vary'],'Cookie')
    await p.getByText('العودة للعقود').click()
   }
   await p.getByRole('button',{name:'خروج'}).click()
   await p.getByText('انتهت الجلسة').waitFor()
   assert.equal((await go('/receipt/'+own,cookie)).status,401)
+  const replay=await p.request.get(origin+'/receipt-file/'+own,{headers:{cookie}})
+  assert.equal(replay.status(),401)
+  assert.ok(!(await replay.text()).includes('200.000'))
+  console.log('PASS authenticated synthetic download, no-store, cross-scope, logged out replay')
   console.log('PASS tenant browser receipt + retry + isolation + replay')
  }finally{await b.close();server.close()}
 }

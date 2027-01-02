@@ -89,16 +89,18 @@ jobs:
           PG_BINDIR="$(pg_config --bindir)" bash auth-local.sh
           INVITE_TEST=1 PILOT_SHA="$(git rev-parse HEAD)" PG_BINDIR="$PWD/node_modules/@embedded-postgres/linux-x64/native/bin" bash auth-local.sh
           test -s RUN-05.json
+          test -s matrix.json
       - name: Verify synthetic-owner screenshot set
         run: |
           test "$(find tools/lead-review -name 'owner-*.png' | wc -l)" = 6
           test "$(find tools/lead-review -name 'tenant-*.png' | wc -l)" = 4
-          sha256sum tools/lead-review/{owner-*.png,tenant-*.png,RUN-05.json}
+          sha256sum tools/lead-review/{owner-*.png,tenant-*.png,RUN-05.json,matrix.json}
       - uses: actions/upload-artifact@v7.0.2
         with:
           name: RUN-05-${{ github.sha }}
           path: |
             tools/lead-review/RUN-05.json
+            tools/lead-review/matrix.json
             tools/lead-review/tenant-*.png
             tools/lead-review/owner-*.png
           if-no-files-found: error

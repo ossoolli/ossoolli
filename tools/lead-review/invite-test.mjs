@@ -1,6 +1,6 @@
 import {legal} from './legal-check.mjs'
 import {lifecycle} from './lifecycle.mjs'
-import {matrix} from "./owner-matrix.mjs"
+import {matrix,verifyCoverage} from "./owner-matrix.mjs"
 import {setup,browser,tenantBrowser} from "./owner-test.mjs"
 import {run} from '../../apps/invite/worker.mjs'
 import {createHmac} from 'node:crypto'
@@ -95,10 +95,12 @@ export async function pilot(users,send,c){
    assert.equal((await go('/portal',cookie,null,origin,{INVITES:'[]'})).status,401)
    await c.query("update ossoolli_preview.pilot_invites set expires_at=now() where actor=$1",[u.uid])
    assert.equal((await go('/portal',cookie)).status,401)
+   if(u.kind==='tenant')assert.equal((await go('/receipt-file/'+list[6].lease,cookie)).status,401)
    assert.equal((await go('/logout',cookie,{})).status,200)
    assert.equal((await go('/portal',cookie)).status,401)
    console.log('PASS isolated TOTP, AAL1 rejection, cross workspace, revoked invite, logout',u.kind)
  }))
+ verifyCoverage()
 } export function otp(secret){
    const bits=[...secret.replace(/=+$/,'')].map(l=>'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567'.indexOf(l).toString(2).padStart(5,'0')).join('')
    const b=Buffer.alloc(8);b.writeBigUInt64BE(BigInt(Math.floor(Date.now()/30000)))

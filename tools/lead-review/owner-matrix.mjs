@@ -1,3 +1,18 @@
+import {writeFileSync} from 'node:fs'
+const coverage=new Map()
+function record(u,target,aal,member,invited,approval,op,expected,reason){
+ const key=[u.kind,u.area,target,aal,member,invited,approval,op].join(':')
+ assert.ok(!coverage.has(key),'duplicate '+key)
+ coverage.set(key,{expected,reason})
+}
+export function verifyCoverage(){
+ assert.equal(coverage.size,896)
+ const ordered=Object.fromEntries([...coverage].sort(([a],[b])=>a.localeCompare(b)))
+ const allowed=[...coverage.values()].filter(x=>x.expected).length
+ assert.equal(allowed,14)
+ writeFileSync('matrix.json',JSON.stringify({keys:'role:fixture:target:aal:member:invited:approval:operation',allowed,denied:coverage.size-allowed,cases:ordered},null,2))
+ console.log('PASS matrix unique',coverage.size,'positive',allowed,'negative',coverage.size-allowed)
+}
 import pg from 'pg'
 import assert from 'node:assert/strict'
 
@@ -30,6 +45,8 @@ export async function matrix(u,token,ids,send){
        exists(select from public.tenant_receipts($1)) as receipt,
        exists(select from public.owner_cards where id=$1) as owner`,[id])
      assert.deepEqual(result.rows[0],{due:ok,lease:ok,receipt:ok&&index===0,owner:false})
+     const cause=jwt.aal!=='aal2'?'aal':!invited?'expired':!member?'membership':state!=='active'?state:u.area!==index?'scope':'allow'
+     for(const [op,value] of Object.entries(result.rows[0]))record(u,index,jwt.aal,member,invited,state,op,value,op==='owner'?'role':cause==='allow'&&!value?'empty':cause)
      console.log('tenant.access',u.area,index,state,member,invited,jwt.aal,ok)
     }
     await c.query('rollback to application_state')
@@ -60,7 +77,10 @@ export async function matrix(u,token,ids,send){
      assert.equal(response.status,200)
      assert.deepEqual(await response.json(),result.rows)
     }
-    console.log('owner.read',u.kind,index,jwt.aal,member,invited,reason,n)
+    record(u,index,jwt.aal,member,invited,'baseline','card',!!n,reason)
+    record(u,index,jwt.aal,member,invited,'baseline','audit',!!n,reason)
+    record(u,index,jwt.aal,member,invited,'baseline','lease',allowedLease,allowedLease?'allow':jwt.aal!=='aal2'?'aal':!invited?'expired':!member?'membership':['desk','admin','legal'].includes(u.kind)?'role':'scope')
+    console.log('owner.read',u.kind,u.area,index,jwt.aal,member,invited,reason,n)
     count++;positive+=n
    }
    await c.query('rollback')
