@@ -4,7 +4,7 @@ on:
   pull_request:
     branches: [main]
   push:
-    branches: [main, feature/pro-redesign]
+    branches: [review/main-owner-022]
 
 permissions:
   contents: read
@@ -54,3 +54,52 @@ jobs:
           node-version: 22
       - name: Collect and assert Lighthouse results
         run: npx --yes @lhci/cli@0.14.0 autorun --config=.lighthouserc.json
+
+  owner-integration:
+    if: github.ref == 'refs/heads/review/main-owner-022'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v6.1.0
+        with:
+          persist-credentials: false
+      - name: Verify public tree
+        run: |
+          test "$(ls *.html | grep -v '^google' | wc -l)" = 35
+          test ! -e apps
+          test ! -e docs/integration
+      - uses: actions/checkout@v6.1.0
+        with:
+          path: pilot
+          persist-credentials: false
+          ref: 39d7cb338c8bdd6f0a04d9b6c428a642d4fc8f00
+          sparse-checkout: |
+            apps/erp/database
+            apps/erp/edge
+            apps/invite
+            tools/lead-review
+      - uses: actions/setup-node@v6.5.0
+        with:
+          node-version: 24
+      - working-directory: pilot/tools/lead-review
+        run: |
+          npm install --ignore-scripts --no-save --package-lock=false pg@8.23.1 playwright-core@1.58.0 @embedded-postgres/linux-x64@17.12.0-beta.19
+          (cd node_modules/@embedded-postgres/linux-x64 && node scripts/hydrate-symlinks.js)
+          export PG_BINDIR="$PWD/node_modules/@embedded-postgres/linux-x64/native/bin"
+          export CHROMIUM="$(command -v google-chrome)"
+          bash race.sh
+          curl -fsSL https://github.com/PostgREST/postgrest/releases/download/v13.0.4/postgrest-v13.0.4-linux-static-x86_64.tar.xz -o rest.tar.xz
+          echo 'a0052c8d4726f52349e0298f98da51140ef4941855548590ee88331afa617811  rest.tar.xz' | sha256sum -c -
+          tar xf rest.tar.xz postgrest
+          export AUTH_DIR="$(mktemp -d)"
+          curl -fsSL https://github.com/supabase/auth/releases/download/v2.201.0/auth-v2.201.0-amd64.tar.xz -o auth.tar.xz
+          echo '6a2110cdb80b5931993e9def0c01c0e844d4aa5eef70753343d336c1dd87e63c  auth.tar.xz' | sha256sum -c -
+          tar xf auth.tar.xz -C "$AUTH_DIR" auth migrations
+          INVITE_TEST=1 bash auth-local.sh
+          test "$(ls owner-*.png | wc -l)" = 6
+      - uses: actions/upload-artifact@v7.0.2
+        with:
+          name: owner-${{ github.sha }}
+          path: pilot/tools/lead-review/owner-*.png
+          if-no-files-found: error
+          retention-days: 7
