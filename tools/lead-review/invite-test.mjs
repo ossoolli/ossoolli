@@ -1,19 +1,16 @@
+import {matrix} from "./owner-matrix.mjs"
+import {setup,browser} from "./owner-test.mjs"
 import {run} from '../../apps/invite/worker.mjs'
 import {createHmac} from 'node:crypto'
 import assert from 'node:assert/strict'
 export async function pilot(users,send,c){
  const list=users,origin='https://invite.invalid'
+ await setup(c,users[0].lease)
  const auth=async(path,body,token)=>{
    const r=await send('https://local.supabase.co/auth/v1'+path,{method:'POST',headers:{'Content-Type':'application/json',...(token?{Authorization:'Bearer '+token}:{})},body:JSON.stringify(body)})
    const data=r.status===204?{}:await r.json()
    assert.ok(r.ok,path+' '+r.status+' '+data.error_code)
    return data
- }
- function otp(secret){
-   const bits=[...secret.replace(/=+$/,'')].map(l=>'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567'.indexOf(l).toString(2).padStart(5,'0')).join('')
-   const b=Buffer.alloc(8);b.writeBigUInt64BE(BigInt(Math.floor(Date.now()/30000)))
-   const h=createHmac('sha1',Buffer.from(bits.match(/.{8}/g).map(x=>parseInt(x,2)))).update(b).digest()
-   return String((h.readUInt32BE(h[19]&15)&0x7fffffff)%1000000).padStart(6,'0')
  }
  const pass={limit:async()=>({success:true})}
  const env={ORIGIN:origin,IP:pass,ACCOUNT:pass,PUBLIC_KEY:'sb_publishable_local'}
@@ -21,6 +18,10 @@ export async function pilot(users,send,c){
  const invites=[]
  for(const [i,u] of list.entries()){
    const {email,password}=u
+   if(u.enrolled){
+     invites.push({id:u.uid,email,role:u.kind,factor:u.enrolled,scope:i===0?'A':'B',until:new Date(Date.now()+180000).toISOString()})
+     continue
+   }
    const t=(await auth('/token?grant_type=password',{email,password})).access_token
    const f=await auth('/factors',{factor_type:'totp',issuer:'review'},t)
    const p='/factors/'+f.id
@@ -38,6 +39,8 @@ export async function pilot(users,send,c){
  await Promise.all(list.map(async(u,i)=>{
    const {email,password}=u
    const t=(await auth('/token?grant_type=password',{email,password})).access_token
+   const check=t=>matrix({...u,area:i>=6?1:0},t,[list[0].lease,list[6].lease],send)
+   await check(t)
    assert.equal((await go('/portal','__Host-pilot='+t)).status,401)
    for(const relation of ['preview_accounts','preview_leases']){
      const denied=await send('https://local.supabase.co/rest/v1/'+relation,{headers:{Authorization:'Bearer '+t}})
@@ -54,6 +57,7 @@ export async function pilot(users,send,c){
      const challenge=await auth(path+'/challenge',{},token)
      const verified=await auth(path+'/verify',{challenge_id:challenge.id,code:data.otp},token)
      const t2=verified.access_token
+     await check(t2)
      assert.equal((await rpc(t2)).status,200)
      await c.query("update ossoolli_public.desk_members set active=false where actor=$1",[u.uid])
      assert.equal((await rpc(t2)).status,403)
@@ -62,13 +66,23 @@ export async function pilot(users,send,c){
      return
    }
    assert.equal((await go('/session','',{...data,role:'admin'})).status,401)
+   if(i===0)return browser(go,data,list[0].lease,list[6].lease,check,send)
    const r=await go('/session','',data)
    assert.equal(r.status,303,u.kind+' MFA '+r.status)
    const cookie=r.headers.get('set-cookie').split(';')[0]
+   await check(cookie.split("=")[1])
    const view=await go('/portal',cookie)
    assert.equal(view.status,200)
    const page=await view.text()
-   assert.ok(page.includes(list[i>=6?6:0].lease)&&!page.includes(list[i>=6?0:6].lease))
+   if(['admin','legal'].includes(u.kind)){
+     const token=cookie.split('=')[1]
+     assert.ok(!page.includes(list[0].lease))
+     for(const view of ['preview_leases','preview_statements','preview_adjustments','preview_receipts','preview_issued']){
+       const res=await send('https://local.supabase.co/rest/v1/'+view,{headers:{Authorization:'Bearer '+token}})
+       assert.equal(res.status,200)
+       assert.deepEqual(await res.json(),[])
+     }
+   }else assert.ok(page.includes(list[i>=6?6:0].lease)&&!page.includes(list[i>=6?0:6].lease))
    const wrong={...invites[i],role:u.kind==='admin'?'owner':'admin'}
    assert.equal((await go('/portal',cookie,null,origin,{INVITES:JSON.stringify([wrong])})).status,401)
    assert.equal((await go('/portal',cookie,null,origin,{INVITES:'[]'})).status,401)
@@ -78,4 +92,9 @@ export async function pilot(users,send,c){
    assert.equal((await go('/portal',cookie)).status,401)
    console.log('PASS isolated TOTP, AAL1 rejection, cross workspace, revoked invite, logout',u.kind)
  }))
-}
+} export function otp(secret){
+   const bits=[...secret.replace(/=+$/,'')].map(l=>'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567'.indexOf(l).toString(2).padStart(5,'0')).join('')
+   const b=Buffer.alloc(8);b.writeBigUInt64BE(BigInt(Math.floor(Date.now()/30000)))
+   const h=createHmac('sha1',Buffer.from(bits.match(/.{8}/g).map(x=>parseInt(x,2)))).update(b).digest()
+   return String((h.readUInt32BE(h[19]&15)&0x7fffffff)%1000000).padStart(6,'0')
+ }

@@ -4,7 +4,7 @@ on:
   pull_request:
     branches: [main]
   push:
-    branches: [review/release-candidate, review/dashboard-v2, review/state-machines-018, review/pilot-admission, review/isolated-totp]
+    branches: [review/release-candidate, review/dashboard-v2, review/state-machines-018, review/pilot-admission, review/isolated-totp, review/owner-020]
 
 permissions:
   contents: read
@@ -74,7 +74,9 @@ jobs:
       - run: node --test apps/erp/edge/public-intake.test.mjs
       - working-directory: tools/lead-review
         run: |
-          npm install --ignore-scripts --no-save --package-lock=false pg@8.23.1 playwright-core@1.58.0
+          npm install --ignore-scripts --no-save --package-lock=false pg@8.23.1 playwright-core@1.58.0 @embedded-postgres/linux-x64@17.12.0-beta.19
+          (cd node_modules/@embedded-postgres/linux-x64 && node scripts/hydrate-symlinks.js)
+          bash race.sh
           curl -fsSL https://github.com/PostgREST/postgrest/releases/download/v13.0.4/postgrest-v13.0.4-linux-static-x86-64.tar.xz -o rest.tar.xz
           echo 'a0052c8d4726f52349e0298f98da51140ef4941855548590ee88331afa617811  rest.tar.xz' | sha256sum -c -
           tar xf rest.tar.xz postgrest
@@ -86,9 +88,13 @@ jobs:
           tar xf auth.tar.xz -C "$AUTH_DIR" auth migrations
           PG_BINDIR="$(pg_config --bindir)" bash auth-local.sh
           INVITE_TEST=1 PG_BINDIR="$(pg_config --bindir)" bash auth-local.sh
+      - name: Verify synthetic-owner screenshot set
+        run: |
+          test "$(find tools/lead-review -name 'owner-*.png' | wc -l)" = 6
+          sha256sum tools/lead-review/owner-*.png
 
   state-review:
-    if: github.ref == 'refs/heads/review/state-machines-018' || github.ref == 'refs/heads/review/pilot-admission' || github.ref == 'refs/heads/review/isolated-totp'
+    if: github.ref == 'refs/heads/review/state-machines-018' || github.ref == 'refs/heads/review/pilot-admission' || github.ref == 'refs/heads/review/isolated-totp' || github.ref == 'refs/heads/review/owner-020'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
