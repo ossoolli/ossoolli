@@ -1,5 +1,5 @@
 const uuid=/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/
-const money=n=>(n<0n?'−':'')+((n<0n?-n:n)/1000n)+'.'+String((n<0n?-n:n)%1000n).padStart(3,'0')
+export const money=n=>(n<0n?'−':'')+((n<0n?-n:n)/1000n)+'.'+String((n<0n?-n:n)%1000n).padStart(3,'0')
 export async function owner(path,call,html){
  const [_,route,id]=path.split('/')
  if(id&&!uuid.test(id))return html(404)
