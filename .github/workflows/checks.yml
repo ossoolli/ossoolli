@@ -72,7 +72,7 @@ jobs:
         with:
           path: pilot
           persist-credentials: false
-          ref: 113755fdf8cd5888bb247b7cb0f7e4e18829bd89
+          ref: 30516240f687088f68ff1b8c884d318efaaa28cd
           sparse-checkout-cone-mode: false
           sparse-checkout: |
             /docs/hq/counts.json
